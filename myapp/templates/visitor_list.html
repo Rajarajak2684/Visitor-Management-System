@@ -1,0 +1,296 @@
+
+{% extends 'base.html' %}
+
+{% block title %}Visitor List{% endblock %}
+{% block page_heading %}Visitor List{% endblock %}
+{% block breadcrumb %}Visitor List{% endblock %}
+
+{% block content %}
+
+<!-- Page Header -->
+{% include "msg.html" %}
+<div class="visitor-page-header">
+
+    <div>
+        <h4>Visitor Management</h4>
+        <p>Manage and monitor all visitor records.</p>
+    </div>
+
+    <a href="{% url 'add_visitor' %}" class="btn btn-primary">
+    <i class="fa-solid fa-plus me-2"></i>
+    Add New Visitor
+    </a>
+
+</div>
+
+
+<!-- Statistics -->
+<div class="row g-3 mb-4">
+
+    <div class="col-xl-4 col-md-4 col-12">
+        <div class="visitor-stat-card">
+            <div class="visitor-stat-icon blue">
+                <i class="fa-solid fa-users"></i>
+            </div>
+            <div>
+                <p>Total Visitors</p>
+                <h4>{{ total_visitors }}</h4>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4 col-md-4 col-12">
+        <div class="visitor-stat-card">
+            <div class="visitor-stat-icon green">
+                <i class="fa-solid fa-door-open"></i>
+            </div>
+            <div>
+                <p>Currently Inside</p>
+                <h4>{{ inside_visitors }}</h4>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4 col-md-4 col-12">
+        <div class="visitor-stat-card">
+            <div class="visitor-stat-icon orange">
+                <i class="fa-solid fa-right-from-bracket"></i>
+            </div>
+            <div>
+                <p>Checked Out</p>
+                <h4>{{ checked_out_visitors }}</h4>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+
+<!-- Visitor Table Card -->
+<div class="visitor-list-card">
+
+    <div class="visitor-list-heading">
+
+        <div>
+            <h5>All Visitors</h5>
+            <p>Complete visitor registration records</p>
+        </div>
+
+       <div class="dropdown">
+    <button class="btn btn-outline-secondary btn-sm dropdown-toggle"
+            type="button"
+            data-bs-toggle="dropdown"
+            aria-expanded="false"
+            style="background-color:#27e427;color:blue;">
+        <i class="fa-solid fa-download me-1"></i>
+        Export
+    </button>
+
+    <ul class="dropdown-menu">
+        <li>
+            <a class="dropdown-item" href="{% url 'export_visitors' 'excel' %}">
+                <i class="fa-solid fa-file-excel text-success me-2"></i>
+                Excel (.xlsx)
+            </a>
+        </li>
+        <li>
+            <a class="dropdown-item" href="{% url 'export_visitors' 'csv' %}">
+                <i class="fa-solid fa-file-csv text-primary me-2"></i>
+                CSV (.csv)
+            </a>
+        </li>
+        <li>
+            <a class="dropdown-item" href="{% url 'export_visitors' 'pdf' %}">
+                <i class="fa-solid fa-file-pdf text-danger me-2"></i>
+                PDF (.pdf)
+            </a>
+        </li>
+    </ul>
+</div>
+
+    </div>
+
+
+    <!-- Search and Filters -->
+    <div class="visitor-filters">
+
+        <div class="visitor-search">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text"
+                   id="visitorSearch"
+                   placeholder="Search name or mobile...">
+        </div>
+
+        <select id="statusFilter" class="form-select">
+            <option value="">All Status</option>
+            <option value="inside">Inside</option>
+            <option value="checked out">Checked Out</option>
+        </select>
+
+        <input type="date" class="form-control" id="dateFilter">
+
+    </div>
+
+
+    <!-- Table -->
+    <div class="table-responsive">
+
+        <table class="table visitor-table align-middle">
+
+             <thead>
+                <tr>
+                    {% comment %} <th>Visitor ID</th> {% endcomment %}
+                    <th>Visitor Name</th>
+                    <th>Entry Time</th>
+                    <th>Exit Time</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+          <tbody id="visitorTableBody">
+
+                {% for visitor in visitors %}
+
+                <tr data-date="{{ visitor.visit_date|date:'Y-m-d' }}"
+                    data-status="{{ visitor.status|lower }}">
+
+                    {% comment %} <td>{{ visitor.visitor_id }}</td> {% endcomment %}
+
+                    <td>
+                        <div class="visitor-name">
+                           
+                            <strong>{{ visitor.visitor_name }}</strong>
+                        </div>
+                    </td>
+
+                    
+
+                    <td>{{ visitor.entry_time|time:"h:i A" }}</td>
+
+                    <td>
+                        {% if visitor.exit_time %}
+                            {{ visitor.exit_time|time:"h:i A" }}
+                        {% else %}
+                            --
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {% if visitor.status == 'Inside' %}
+                            <span class="visitor-status inside">
+                                Inside
+                            </span>
+                        {% else %}
+                            <span class="visitor-status checked-out">
+                                Checked Out
+                            </span>
+                        {% endif %}
+                    </td>
+
+                   <td>
+                        <div class="d-flex gap-2">
+
+                            {% if visitor.status == 'Inside' %}
+                            <form method="POST"
+                                action="{% url 'mark_out_visitor' visitor.id %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-warning">
+                                    Mark Out
+                                </button>
+                            </form>
+                            {% endif %}
+
+                            <a href="{% url 'view_visitor' visitor.id %}"
+                            class="btn btn-sm btn-info">
+                                View
+                            </a>
+
+                            {% comment %} <form method="POST"
+                                action="{% url 'delete_visitor' visitor.id %}"
+                                onsubmit="return confirm('Are you sure you want to delete this visitor?');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-danger">
+                                    Delete
+                                </button>
+                            </form> {% endcomment %}
+
+                        </div>
+                    </td>
+
+                </tr>
+
+                {% empty %}
+
+                <tr>
+                    <td colspan="9" class="text-center">
+                        No visitors found.
+                    </td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+
+    <!-- Pagination -->
+<div class="visitor-pagination">
+    <span>Showing {{ visitors|length }} visitors</span>
+</div>
+
+
+    </div>
+
+</div>
+
+
+
+{% endblock %}
+
+
+{% block extra_js %}
+
+<script>
+
+const searchInput = document.getElementById('visitorSearch');
+const statusFilter = document.getElementById('statusFilter');
+const dateFilter = document.getElementById('dateFilter');
+
+function filterVisitors() {
+
+    const search = searchInput.value.toLowerCase().trim();
+    const status = statusFilter.value.toLowerCase();
+    const date = dateFilter.value;
+
+    const rows = document.querySelectorAll(
+        '#visitorTableBody tr[data-status]'
+    );
+
+    rows.forEach(row => {
+
+        const text = row.innerText.toLowerCase();
+        const rowStatus = row.dataset.status;
+        const rowDate = row.dataset.date;
+
+        const searchMatch = text.includes(search);
+        const statusMatch = !status || rowStatus === status;
+        const dateMatch = !date || rowDate === date;
+
+        row.style.display =
+            searchMatch && statusMatch && dateMatch ? '' : 'none';
+
+    });
+
+}
+
+searchInput.addEventListener('input', filterVisitors);
+statusFilter.addEventListener('change', filterVisitors);
+dateFilter.addEventListener('change', filterVisitors);
+
+</script>
+
+{% endblock %}

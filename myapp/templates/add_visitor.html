@@ -1,0 +1,203 @@
+
+{% extends 'base.html' %}
+
+{% block title %}Add Visitor{% endblock %}
+{% block page_heading %}Add Visitor{% endblock %}
+{% block breadcrumb %}Add Visitor{% endblock %}
+
+{% block content %}
+{% include "msg.html" %}
+
+<!-- Page Header -->
+<div class="add-visitor-header">
+
+    <div>
+        <h4>Register New Visitor</h4>
+        <p>Enter visitor details to create a new visitor record.</p>
+    </div>
+
+    <a href="{% url 'visitor_list' %}" class="btn btn-outline-secondary">
+        <i class="fa-solid fa-arrow-left me-2"></i>
+        Back to Visitor List
+    </a>
+
+</div>
+
+
+<form id="visitorForm"
+      method="POST"
+      action="{% url 'add_visitor' %}"
+      enctype="multipart/form-data">
+
+    {% csrf_token %}
+
+    <!-- Personal Information -->
+    <div class="form-section-card">
+
+        <div class="form-section-heading">
+            <div class="form-section-icon">
+                <i class="fa-solid fa-user"></i>
+            </div>
+
+            <div>
+                <h5>Personal Information</h5>
+                <p>Basic details of the visitor</p>
+            </div>
+        </div>
+
+        <div class="row g-3">
+
+            <div class="col-md-6">
+                <label class="form-label">Visitor Name <span>*</span></label>
+                <input type="text" class="form-control"
+                       name="visitor_name"
+                       placeholder="Enter full name" required>
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label">Mobile Number <span>*</span></label>
+                <input type="tel" class="form-control"
+                       name="mobile"
+                       placeholder="Enter mobile number"
+                       pattern="[0-9]{10}" maxlength="10" required>
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label">Email Address</label>
+                <input type="email" class="form-control"
+                       name="email"
+                       placeholder="Enter email address">
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label">Visitor Type <span>*</span></label>
+               <select class="form-select" name="visitor_type" required>
+                    <option value="">Select visitor type</option>
+
+                    {% for type in visitor_types %}
+                        <option value="{{ type.id }}">
+                            {{ type.visitor_type_name }}
+                        </option>
+                    {% empty %}
+                        <option value="">No visitor types available</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="col-12">
+                <label class="form-label">Address</label>
+                <textarea class="form-control" name="address"
+                          rows="3"
+                          placeholder="Enter complete address"></textarea>
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- Visit Information -->
+    <div class="form-section-card">
+
+        <div class="form-section-heading">
+            <div class="form-section-icon">
+                <i class="fa-solid fa-calendar-check"></i>
+            </div>
+
+            <div>
+                <h5>Visit Information</h5>
+                <p>Details about the visitor's purpose</p>
+            </div>
+        </div>
+
+        <div class="row g-3">
+
+            <div class="col-md-6">
+                <label class="form-label">To Visit (Employee) <span>*</span></label>
+                <select class="form-select" name="employee" required>
+                    <option value="">Select employee</option>
+
+                    {% for employee in employees %}
+                        <option value="{{ employee.id }}">
+                            {{ employee.employee_name }} -
+                            {{ employee.designation.designation_name }}
+                        </option>
+                    {% empty %}
+                        <option value="">No active employees available</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label">Visit Purpose <span>*</span></label>
+                <select class="form-select" name="purpose" required>
+                    <option value="">Select purpose</option>
+                    <option>Business Meeting</option>
+                    <option>Interview</option>
+                    <option>Personal Meeting</option>
+                    <option>Delivery</option>
+                    <option>Official Work</option>
+                    <option>Other</option>
+                </select>
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label">Visit Date</label>
+                <input type="text" class="form-control"
+                    value="{{ today|date:'d-m-Y' }}" readonly>
+            </div>
+
+            
+
+            <div class="col-md-6">
+                <label class="form-label">Expected Exit Time</label>
+                <input type="time" class="form-control"
+                       name="expected_exit_time">
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label">Vehicle Number</label>
+                <input type="text" class="form-control"
+                       name="vehicle_number"
+                       placeholder="e.g. JH01AB1234">
+            </div>
+
+        </div>
+
+    </div>
+
+
+   
+
+
+    <!-- Form Actions -->
+    <div class="visitor-form-actions">
+
+        <a href="{% url 'visitor_list' %}"
+           class="btn btn-outline-secondary">
+            Cancel
+        </a>
+
+        <button type="reset" class="btn btn-light border">
+            <i class="fa-solid fa-rotate-left me-1"></i>
+            Reset
+        </button>
+
+        <button type="submit" class="btn btn-primary">
+            <i class="fa-solid fa-user-plus me-2"></i>
+            Register Visitor
+        </button>
+
+    </div>
+
+</form>
+
+{% endblock %}
+
+
+{% block extra_js %}
+<script>
+
+
+</script>
+{% endblock %}

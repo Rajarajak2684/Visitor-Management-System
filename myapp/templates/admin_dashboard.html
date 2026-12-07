@@ -1,0 +1,598 @@
+
+{% extends 'base.html' %}
+
+{% block title %}Admin Dashboard{% endblock %}
+{% block page_heading %}Dashboard{% endblock %}
+{% include "msg.html" %}
+
+{% block content %}
+
+<div class="admin-dashboard">
+
+    <!-- Welcome Header -->
+    <div class="dashboard-welcome">
+        <div>
+            <h3>Welcome back, Admin! 👋</h3>
+            <p>Here's what's happening at your organization today.</p>
+        </div>
+
+        <a href="{% url 'add_visitor' %}" class="btn btn-primary">
+            <i class="fa-solid fa-plus"></i> Add Visitor
+        </a>
+    </div>
+
+    <!-- Visitor Overview -->
+    <div class="dashboard-section-heading">
+        <h5>Visitor Overview</h5>
+        <span>Today's activity</span>
+    </div>
+
+    <div class="dashboard-stats-grid">
+
+        <div class="dashboard-stat-card">
+            <div class="dashboard-stat-icon blue">
+                <i class="fa-solid fa-users"></i>
+            </div>
+            <div class="dashboard-stat-info">
+                <p>Total Visitors</p>
+                <h3>{{ total_visitors }}</h3>
+                <small>All registered visitors</small>
+            </div>
+        </div>
+
+        <div class="dashboard-stat-card">
+            <div class="dashboard-stat-icon green">
+                <i class="fa-solid fa-user-check"></i>
+            </div>
+            <div class="dashboard-stat-info">
+                <p>Today's Visitors</p>
+                <h3>{{ today_visitors }}</h3>
+                <small>Visitors registered today</small>
+            </div>
+        </div>
+
+        <div class="dashboard-stat-card">
+            <div class="dashboard-stat-icon orange">
+                <i class="fa-solid fa-door-open"></i>
+            </div>
+            <div class="dashboard-stat-info">
+                <p>Currently Inside</p>
+                <h3>{{ currently_inside }}</h3>
+                <small>Visitors not checked out</small>
+            </div>
+        </div>
+
+        <div class="dashboard-stat-card">
+            <div class="dashboard-stat-icon purple">
+                <i class="fa-solid fa-right-from-bracket"></i>
+            </div>
+            <div class="dashboard-stat-info">
+                <p>Checked Out</p>
+                <h3>{{ checked_out }}</h3>
+                <small>Completed visits</small>
+            </div>
+        </div>
+
+    </div>
+
+
+    <!-- Organization Overview -->
+    <div class="dashboard-section-heading">
+        <h5>Organization Overview</h5>
+        <span>Management summary</span>
+    </div>
+
+    <div class="dashboard-stats-grid">
+
+        <div class="dashboard-stat-card compact-stat">
+            <div class="dashboard-stat-icon blue">
+                <i class="fa-solid fa-user-tie"></i>
+            </div>
+            <div class="dashboard-stat-info">
+                <p>Total Employees</p>
+                <h3>{{ active_employees }} </h3>
+                <small>Registered employees</small>
+            </div>
+        </div>
+
+        <div class="dashboard-stat-card compact-stat">
+            <div class="dashboard-stat-icon green">
+                <i class="fa-solid fa-id-card"></i>
+            </div>
+            <div class="dashboard-stat-info">
+                <p>Gatekeepers</p>
+                <h3>{{ active_gatekeepers }}</h3>
+                <small> active gatekeepers</small>
+                
+            </div>
+        </div>
+
+        {% comment %} <div class="dashboard-stat-card compact-stat">
+            <div class="dashboard-stat-icon orange">
+                <i class="fa-solid fa-layer-group"></i>
+            </div>
+            <div class="dashboard-stat-info">
+                <p>Visitor Types</p>
+                <h3>06</h3>
+                <small>Visitor categories</small>
+            </div>
+        </div> {% endcomment %}
+
+        <div class="dashboard-stat-card compact-stat">
+            <div class="dashboard-stat-icon purple">
+                <i class="fa-solid fa-building"></i>
+            </div>
+            <div class="dashboard-stat-info">
+                <p>Departments</p>
+                <h3>{{ total_departments }}</h3>
+                <small>Organization </small>
+            </div>
+        </div>
+
+        <div class="dashboard-stat-card compact-stat">
+            <div class="dashboard-stat-icon teal">
+                <i class="fa-solid fa-briefcase"></i>
+            </div>
+            <div class="dashboard-stat-info">
+                <p>Designations</p>
+                <h3>{{ total_designations }}</h3>
+                <small>Employee designations</small>
+            </div>
+        </div>
+
+        {% comment %} <div class="dashboard-stat-card compact-stat">
+            <div class="dashboard-stat-icon red">
+                <i class="fa-solid fa-door-closed"></i>
+            </div>
+            <div class="dashboard-stat-info">
+                <p>Total Gates</p>
+                <h3>04</h3>
+                <small>3 active gates</small>
+            </div>
+        </div> {% endcomment %}
+
+    </div>
+
+
+    <!-- Charts Row 1 -->
+    <div class="dashboard-section-heading">
+        <h5>Visitor Analytics</h5>
+        <span>Visual activity reports</span>
+    </div>
+
+    <div class="dashboard-chart-grid">
+
+        <!-- Visitor Trend -->
+        <div class="dashboard-panel dashboard-trend-panel">
+            <div class="dashboard-panel-heading">
+                <div>
+                    <h5>Visitor Activity Trend</h5>
+                    <p>Daily visitor registration overview</p>
+                </div>
+
+                <select class="form-select form-select-sm chart-period"
+                        id="visitorTrendPeriod">
+                    <option value="7">Last 7 Days</option>
+                    <option value="30">Last 30 Days</option>
+                </select>
+            </div>
+
+            <div class="dashboard-chart-area">
+                <canvas id="dashboardVisitorTrend"></canvas>
+            </div>
+        </div>
+
+        <!-- Visitor Type -->
+        <div class="dashboard-panel">
+            <div class="dashboard-panel-heading">
+                <div>
+                    <h5>Visitor Type Distribution</h5>
+                    <p>Visitors by category</p>
+                </div>
+            </div>
+
+            <div class="dashboard-doughnut-area">
+                <canvas id="dashboardVisitorTypes"></canvas>
+            </div>
+        </div>
+
+    </div>
+
+
+    <!-- Charts Row 2 -->
+    {% comment %} <div class="dashboard-chart-grid">
+
+        <div class="dashboard-panel">
+            <div class="dashboard-panel-heading">
+                <div>
+                    <h5>Department-wise Visitors</h5>
+                    <p>Visitors meeting employees by department</p>
+                </div>
+            </div>
+
+            <div class="dashboard-chart-area">
+                <canvas id="dashboardDepartmentChart"></canvas>
+            </div>
+        </div>
+
+        <div class="dashboard-panel">
+            <div class="dashboard-panel-heading">
+                <div>
+                    <h5>Gate-wise Activity</h5>
+                    <p>Visitors entering through each gate</p>
+                </div>
+            </div>
+
+            <div class="dashboard-chart-area">
+                <canvas id="dashboardGateChart"></canvas>
+            </div>
+        </div>
+
+    </div> {% endcomment %}
+
+
+    <!-- Quick Actions -->
+    <div class="dashboard-section-heading">
+        <h5>Quick Actions</h5>
+        <span>Frequently used modules</span>
+    </div>
+
+    <div class="dashboard-quick-grid">
+
+        <a href="{% url 'add_visitor' %}" class="quick-action-card">
+            <span class="quick-action-icon blue">
+                <i class="fa-solid fa-user-plus"></i>
+            </span>
+            <div>
+                <strong>Add Visitor</strong>
+                <small>Register new visitor</small>
+            </div>
+            <i class="fa-solid fa-chevron-right quick-arrow"></i>
+        </a>
+
+        <a href="{% url 'employee_list' %}" class="quick-action-card">
+            <span class="quick-action-icon green">
+                <i class="fa-solid fa-user-tie"></i>
+            </span>
+            <div>
+                <strong>Employees</strong>
+                <small>Manage employees</small>
+            </div>
+            <i class="fa-solid fa-chevron-right quick-arrow"></i>
+        </a>
+
+        <a href="{% url 'gatekeepers_page' %}" class="quick-action-card">
+            <span class="quick-action-icon orange">
+                <i class="fa-solid fa-id-badge"></i>
+            </span>
+            <div>
+                <strong>Gatekeepers</strong>
+                <small>Manage gatekeepers</small>
+            </div>
+            <i class="fa-solid fa-chevron-right quick-arrow"></i>
+        </a>
+
+        <a href="{% url 'visitor_types_page' %}" class="quick-action-card">
+            <span class="quick-action-icon purple">
+                <i class="fa-solid fa-layer-group"></i>
+            </span>
+            <div>
+                <strong>Master Management</strong>
+                <small>Manage master records</small>
+            </div>
+            <i class="fa-solid fa-chevron-right quick-arrow"></i>
+        </a>
+
+        <a href="{% url 'reports_page' %}" class="quick-action-card">
+            <span class="quick-action-icon teal">
+                <i class="fa-solid fa-chart-pie"></i>
+            </span>
+            <div>
+                <strong>Reports</strong>
+                <small>View visitor reports</small>
+            </div>
+            <i class="fa-solid fa-chevron-right quick-arrow"></i>
+        </a>
+
+        <a href="{% url 'visitor_list' %}" class="quick-action-card">
+            <span class="quick-action-icon red">
+                <i class="fa-solid fa-clipboard-list"></i>
+            </span>
+            <div>
+                <strong>Visitor List</strong>
+                <small>View all visitors</small>
+            </div>
+            <i class="fa-solid fa-chevron-right quick-arrow"></i>
+        </a>
+
+    </div>
+
+
+    <!-- Recent Visitors -->
+    <div class="dashboard-panel recent-visitors-panel">
+
+        <div class="dashboard-panel-heading">
+            <div>
+                <h5>Recent Visitors</h5>
+                <p>Latest visitor activity</p>
+            </div>
+
+            <a href="{% url 'visitor_list' %}" class="view-all-btn">
+                View All
+            </a>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table dashboard-table">
+                <thead>
+                    <tr>
+                        <th>Visitor Name</th>
+                        <th>Mobile</th>
+                        <th>Visitor Type</th>
+                        <th>To Visit</th>
+                        <th>Entry Time</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+
+               <tbody>
+
+                {% for visitor in recent_visitors %}
+
+                <tr>
+                    <td>{{ visitor.visitor_name }}</td>
+
+                    <td>{{ visitor.mobile }}</td>
+
+                    <td>
+                        {{ visitor.visitor_type.visitor_type_name }}
+                    </td>
+
+                    <td>
+                        {{ visitor.employee.employee_name }}
+                    </td>
+
+                    <td>
+                        {{ visitor.entry_time|time:"h:i A" }}
+                    </td>
+
+                    <td>
+                        {% if visitor.status == 'Inside' %}
+                            <span class="dashboard-status inside">
+                                Inside
+                            </span>
+                        {% else %}
+                            <span class="dashboard-status checked-out">
+                                Checked Out
+                            </span>
+                        {% endif %}
+                    </td>
+                </tr>
+
+                {% empty %}
+
+                <tr>
+                    <td colspan="6" class="text-center">
+                        No visitor records found.
+                    </td>
+                </tr>
+
+                {% endfor %}
+
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}
+
+
+{% block extra_js %}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+// ==================================
+// 1. VISITOR ACTIVITY TREND - LINE
+// ==================================
+
+
+const trendCanvas = document.getElementById("dashboardVisitorTrend");
+
+const trendLabels = {{ trend_labels|safe }};
+const trendCounts = {{ trend_counts|safe }};
+
+// Dynamic Y-axis maximum calculate
+const maxVisitors = Math.max(8, ...trendCounts);
+const yAxisMax = Math.ceil(maxVisitors / 2) * 2;
+
+// Visitor Activity Trend Chart
+new Chart(trendCanvas, {
+    type: "line",
+
+    data: {
+        labels: trendLabels,
+
+        datasets: [{
+            label: "Visitors",
+            data: trendCounts,
+
+            borderColor: "#167d91",
+            backgroundColor: "rgba(22,125,145,0.12)",
+
+            fill: true,
+            tension: 0.4,
+
+            pointRadius: 5,
+            pointHoverRadius: 7,
+            pointBackgroundColor: "#167d91",
+            pointBorderColor: "#ffffff",
+            pointBorderWidth: 2,
+
+            borderWidth: 3
+        }]
+    },
+
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+
+        plugins: {
+            legend: {
+                display: false
+            },
+
+            tooltip: {
+                enabled: true,
+
+                callbacks: {
+                    label: function(context) {
+                        return "Visitors: " + context.raw;
+                    }
+                }
+            }
+        },
+
+        scales: {
+            x: {
+                grid: {
+                    display: false
+                }
+            },
+
+            y: {
+                beginAtZero: true,
+                min: 0,
+                max: yAxisMax,
+
+                ticks: {
+                    stepSize: 2,
+                    precision: 0
+                }
+            }
+        }
+    }
+});
+
+
+
+// ==================================
+// 2. VISITOR TYPE - DOUGHNUT
+// ==================================
+
+
+const typeCanvas = document.getElementById("dashboardVisitorTypes");
+
+const typeLabels = {{ visitor_type_labels|safe }};
+const typeCounts = {{ visitor_type_counts|safe }};
+
+const doughnutColors = [
+    "#E63946",
+    "#4361EE",
+    "#2A9D8F",
+    "#F4A261",
+    "#9B5DE5",
+    "#F15BB5",
+    "#00B4D8",
+    "#6A994E",
+    "#FF8500",
+    "#577590"
+];
+
+const totalVisitorsByType = typeCounts.reduce(
+    (total, count) => total + Number(count),
+    0
+);
+
+new Chart(typeCanvas, {
+    type: "doughnut",
+
+    data: {
+        labels: typeLabels,
+
+        datasets: [{
+            label: "Visitors",
+            data: typeCounts,
+
+            backgroundColor: typeLabels.map(
+                (label, index) =>
+                    doughnutColors[index % doughnutColors.length]
+            ),
+
+            borderColor: "#ffffff",
+            borderWidth: 4,
+            hoverOffset: 15
+        }]
+    },
+
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+
+        cutout: "68%",
+
+        plugins: {
+            legend: {
+                display: true,
+                position: "bottom",
+
+                labels: {
+                    usePointStyle: true,
+                    pointStyle: "circle",
+                    padding: 20
+                }
+            },
+
+            tooltip: {
+                callbacks: {
+                    label: function(context) {
+                        return context.label + ": " + context.raw + " visitors";
+                    }
+                }
+            }
+        }
+    },
+
+    plugins: [{
+        id: "centerText",
+
+        afterDraw(chart) {
+            const { ctx, chartArea } = chart;
+
+            if (!chartArea) return;
+
+            const centerX = (chartArea.left + chartArea.right) / 2;
+            const centerY = (chartArea.top + chartArea.bottom) / 2;
+
+            ctx.save();
+
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+
+            ctx.font = "bold 28px Arial";
+            ctx.fillStyle = "#243447";
+
+            ctx.fillText(totalVisitorsByType, centerX, centerY - 10);
+
+            ctx.font = "13px Arial";
+            ctx.fillStyle = "#7b8794";
+
+            ctx.fillText("Total Visitors", centerX, centerY + 17);
+
+            ctx.restore();
+        }
+    }]
+});
+
+
+
+</script>
+
+
+{% endblock %}

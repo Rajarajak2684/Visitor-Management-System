@@ -1,0 +1,746 @@
+
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Visitor Reports{% endblock %}
+{% block page_heading %}Reports{% endblock %}
+{% block breadcrumb %}Reports{% endblock %}
+
+{% block content %}
+
+<div class="report-page">
+
+    <!-- Header -->
+    <div class="report-header">
+        <div>
+            <h4>Visitor Reports</h4>
+            <p>Analyze visitor activity and generate reports</p>
+        </div>
+
+        <button class="btn btn-primary report-export-btn" onclick="exportReport()">
+            <i class="fa-solid fa-file-csv"></i> Export CSV
+        </button>
+    </div>
+
+    <!-- Filters -->
+    <!-- Filters -->
+            <form method="GET" id="reportFilterForm">
+
+                <div class="report-filter-card">
+
+                    <div class="report-filter-title">
+                        <h5>
+                            <i class="fa-solid fa-filter"></i>
+                            Report Filters
+                        </h5>
+
+                        <a href="{% url 'reports_page' %}"
+                        class="btn btn-sm btn-light">
+                            Reset Filters
+                        </a>
+                    </div>
+
+                    <div class="report-filter-row">
+
+                        <div class="report-filter-field">
+                            <label>From Date</label>
+                            <input type="date"
+                                class="form-control"
+                                name="from_date"
+                                value="{{ from_date }}">
+                        </div>
+
+                        <div class="report-filter-field">
+                            <label>To Date</label>
+                            <input type="date"
+                                class="form-control"
+                                name="to_date"
+                                value="{{ to_date }}">
+                        </div>
+
+                        <div class="report-filter-field">
+                            <label>Visitor Type</label>
+
+                            <select class="form-select" name="visitor_type">
+                                <option value="">All Types</option>
+
+                                {% for type in visitor_types %}
+                                <option value="{{ type.id }}"
+                                    {% if selected_visitor_type == type.id|stringformat:"s" %}
+                                        selected
+                                    {% endif %}>
+                                    {{ type.visitor_type_name }}
+                                </option>
+                                {% endfor %}
+
+                            </select>
+                        </div>
+
+                        <div class="report-filter-field">
+                            <label>Department</label>
+
+                            <select class="form-select" name="department">
+                                <option value="">All Departments</option>
+
+                                {% for department in departments %}
+                                <option value="{{ department.id }}"
+                                    {% if selected_department == department.id|stringformat:"s" %}
+                                        selected
+                                    {% endif %}>
+                                    {{ department.department_name }}
+                                </option>
+                                {% endfor %}
+
+                            </select>
+                        </div>
+
+                        <div class="report-filter-field">
+                            <label>Status</label>
+
+                            <select class="form-select" name="status">
+                                <option value="">All Status</option>
+
+                                <option value="Inside"
+                                    {% if selected_status == "Inside" %}selected{% endif %}>
+                                    Inside
+                                </option>
+
+                                <option value="Checked Out"
+                                    {% if selected_status == "Checked Out" %}selected{% endif %}>
+                                    Checked Out
+                                </option>
+                            </select>
+                        </div>
+
+                        <input type="hidden"
+                            name="days"
+                            value="{{ selected_days }}">
+
+                        <div class="report-filter-action">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                                Apply
+                            </button>
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </form>
+
+    <!-- Statistics -->
+    <!-- Statistics -->
+        <div class="report-stats">
+
+            <div class="report-stat-card">
+                <div class="report-stat-top">
+                    <div class="report-stat-icon blue">
+                        <i class="fa-solid fa-users"></i>
+                    </div>
+                    <span class="report-stat-change neutral">Live Data</span>
+                </div>
+
+                <p>Total Visitors</p>
+                <h3>{{ total_visitors }}</h3>
+                <small>Based on selected filters</small>
+            </div>
+
+
+            <div class="report-stat-card">
+                <div class="report-stat-top">
+                    <div class="report-stat-icon green">
+                        <i class="fa-solid fa-right-to-bracket"></i>
+                    </div>
+                    <span class="report-stat-change neutral">Registered</span>
+                </div>
+
+                <p>Checked In</p>
+                <h3>{{ checked_in }}</h3>
+                <small>Total matching visitor records</small>
+            </div>
+
+
+            <div class="report-stat-card">
+                <div class="report-stat-top">
+                    <div class="report-stat-icon orange">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                    </div>
+                    <span class="report-stat-change neutral">Completed</span>
+                </div>
+
+                <p>Checked Out</p>
+                <h3>{{ checked_out }}</h3>
+                <small>Visitors who have exited</small>
+            </div>
+
+
+            <div class="report-stat-card">
+                <div class="report-stat-top">
+                    <div class="report-stat-icon purple">
+                        <i class="fa-solid fa-clock"></i>
+                    </div>
+                    <span class="report-stat-change neutral">Average</span>
+                </div>
+
+                <p>Visit Duration</p>
+                <h3>{{ average_duration }}</h3>
+                <small>Average completed visit duration</small>
+            </div>
+
+        </div>
+
+    <!-- Charts Row -->
+    <div class="report-chart-grid">
+
+        <div class="report-chart-card report-trend-card">
+            <div class="report-card-heading">
+                <div>
+                    <h5>Visitor Activity Trend</h5>
+                    <p>Visitor entries over the last 7 days</p>
+                </div>
+
+                <select class="form-select form-select-sm report-chart-select"
+                        id="trendPeriod">
+
+                    <option value="7"
+                        {% if selected_days == 7 %}selected{% endif %}>
+                        Last 7 Days
+                    </option>
+
+                    <option value="30"
+                        {% if selected_days == 30 %}selected{% endif %}>
+                        Last 30 Days
+                    </option>
+
+                </select>
+            </div>
+
+            <div class="report-chart-area">
+                <canvas id="visitorTrendChart"></canvas>
+            </div>
+        </div>
+
+        <div class="report-chart-card">
+            <div class="report-card-heading">
+                <div>
+                    <h5>Visitor Type Distribution</h5>
+                    <p>Visitors by category</p>
+                </div>
+            </div>
+
+            <div class="report-doughnut-area">
+                <canvas id="visitorTypeChart"></canvas>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Department and Gate Reports -->
+    <div class="report-chart-grid">
+
+        <div class="report-chart-card">
+            <div class="report-card-heading">
+                <div>
+                    <h5>Department-wise Visitors</h5>
+                    <p>Visitors meeting employees by department</p>
+                </div>
+            </div>
+
+            <div class="report-chart-area">
+                <canvas id="departmentChart"></canvas>
+            </div>
+        </div>
+
+        <div class="report-chart-card">
+            <div class="report-card-heading">
+                <div>
+                    <h5>Gate Activity</h5>
+                    <p>Visitor entries through different gates</p>
+                </div>
+            </div>
+
+            <div class="gate-report-list">
+
+    {% for gate in gatekeeper_data %}
+
+    <div class="gate-report-item">
+
+        <div class="gate-report-info">
+
+            <span class="gate-report-icon">
+                <i class="fa-solid fa-door-open"></i>
+            </span>
+
+            <div>
+                <h6>{{ gate.assigned_gate|default:"Not Assigned" }}</h6>
+                <small>Assigned Gatekeepers</small>
+            </div>
+
+        </div>
+
+        <div class="gate-report-value">
+            <strong>{{ gate.total }}</strong>
+            <small>Gatekeepers</small>
+        </div>
+
+    </div>
+
+    {% empty %}
+
+    <p class="text-center text-muted py-4">
+        No gatekeeper records found.
+    </p>
+
+    {% endfor %}
+
+</div>
+        </div>
+
+    </div>
+
+    <!-- Detailed Report Table -->
+    <div class="report-table-card">
+
+        <div class="report-card-heading report-table-heading">
+            <div>
+                <h5>Detailed Visitor Report</h5>
+                <p>Complete visitor entry and exit details</p>
+            </div>
+
+            <div class="report-table-search">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="reportSearch"
+                       placeholder="Search visitor..."
+                       onkeyup="searchReportTable()">
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table report-table" id="reportTable">
+                <thead>
+                    <tr>
+                        <th>Visitor ID</th>
+                        <th>Visitor Name</th>
+                        <th>Visitor Type</th>
+                        <th>Department</th>
+                        <th>To Visit</th>
+                        <th>Gate</th>
+                        <th>Entry Time</th>
+                        <th>Exit Time</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    
+
+                    {% for visitor in visitors %}
+
+                    <tr>
+
+                        <td>{{ visitor.visitor_id }}</td>
+
+                        <td>{{ visitor.visitor_name }}</td>
+
+                        <td>
+                            {{ visitor.visitor_type.visitor_type_name }}
+                        </td>
+
+                        <td>
+                            {{ visitor.employee.department.department_name }}
+                        </td>
+
+                        <td>
+                            {{ visitor.employee.employee_name }}
+                        </td>
+
+                        <td>--</td>
+
+                        <td>
+                            {{ visitor.entry_time|time:"h:i A" }}
+                        </td>
+
+                        <td>
+                            {% if visitor.exit_time %}
+                                {{ visitor.exit_time|time:"h:i A" }}
+                            {% else %}
+                                --
+                            {% endif %}
+                        </td>
+
+                        <td>
+
+                            {% if visitor.status == "Inside" %}
+
+                                <span class="report-status inside">
+                                    Inside
+                                </span>
+
+                            {% else %}
+
+                                <span class="report-status checked-out">
+                                    Checked Out
+                                </span>
+
+                            {% endif %}
+
+                        </td>
+
+                    </tr>
+
+                    {% empty %}
+
+                    <tr>
+                        <td colspan="9" class="text-center py-4">
+                            No visitor records found.
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+
+                </tbody>
+            </table>
+        </div>
+
+        <div class="report-table-footer">
+            <span>
+                Showing {{ total_visitors }} visitor records
+            </span>
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+
+
+<script>
+
+/* =====================================
+   VISITOR TREND CHART
+===================================== */
+
+const trendLabels = {{ trend_labels|safe }};
+const trendCounts = {{ trend_counts|safe }};
+
+new Chart(
+    document.getElementById("visitorTrendChart"),
+    {
+        type: "line",
+
+        data: {
+            labels: trendLabels,
+
+            datasets: [{
+                label: "Visitors",
+                data: trendCounts,
+
+                borderColor: "#167d91",
+                backgroundColor: "rgba(22,125,145,0.12)",
+
+                fill: true,
+                tension: 0.4,
+
+                pointRadius: 5,
+                pointHoverRadius: 7,
+                pointBackgroundColor: "#167d91",
+                borderWidth: 3
+            }]
+        },
+
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+
+            plugins: {
+                legend: {
+                    display: false
+                },
+
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return context.raw + " visitors";
+                        }
+                    }
+                }
+            },
+
+            scales: {
+                y: {
+                    beginAtZero: true,
+
+                    ticks: {
+                        precision: 0,
+                        stepSize: 1
+                    },
+
+                    grid: {
+                        color: "#edf1f4"
+                    }
+                },
+
+                x: {
+                    grid: {
+                        display: false
+                    }
+                }
+            }
+        }
+    }
+);
+
+
+/* =====================================
+   VISITOR TYPE DOUGHNUT CHART
+===================================== */
+
+const typeLabels = {{ visitor_type_labels|safe }};
+const typeCounts = {{ visitor_type_counts|safe }};
+
+const doughnutColors = [
+    "#167d91",
+    "#4389d5",
+    "#8b6bd6",
+    "#efa34b",
+    "#35a879",
+    "#e45b75",
+    "#5267c5",
+    "#20a5a5",
+    "#a66dd4",
+    "#d18b36"
+];
+
+new Chart(
+    document.getElementById("visitorTypeChart"),
+    {
+        type: "doughnut",
+
+        data: {
+            labels: typeLabels,
+
+            datasets: [{
+                data: typeCounts,
+
+                backgroundColor: typeLabels.map(
+                    (label, index) =>
+                        doughnutColors[index % doughnutColors.length]
+                ),
+
+                borderColor: "#ffffff",
+                borderWidth: 3,
+                hoverOffset: 8
+            }]
+        },
+
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+
+            cutout: "68%",
+
+            plugins: {
+                legend: {
+                    position: "bottom",
+
+                    labels: {
+                        usePointStyle: true,
+                        pointStyle: "circle",
+                        padding: 15
+                    }
+                },
+
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return context.label + ": "
+                                + context.raw + " visitors";
+                        }
+                    }
+                }
+            }
+        }
+    }
+);
+
+
+/* =====================================
+   DEPARTMENT CHART
+===================================== */
+
+const departmentLabels = {{ department_labels|safe }};
+const departmentCounts = {{ department_counts|safe }};
+
+new Chart(
+    document.getElementById("departmentChart"),
+    {
+        type: "bar",
+
+        data: {
+            labels: departmentLabels,
+
+            datasets: [{
+                label: "Visitors",
+                data: departmentCounts,
+
+                backgroundColor: [
+                    "#167d91",
+                    "#4389d5",
+                    "#8b6bd6",
+                    "#efa34b",
+                    "#35a879",
+                    "#e45b75",
+                    "#5267c5"
+                ],
+
+                borderRadius: 6,
+                maxBarThickness: 38
+            }]
+        },
+
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+
+            plugins: {
+                legend: {
+                    display: false
+                }
+            },
+
+            scales: {
+                y: {
+                    beginAtZero: true,
+
+                    ticks: {
+                        precision: 0,
+                        stepSize: 1
+                    },
+
+                    grid: {
+                        color: "#edf1f4"
+                    }
+                },
+
+                x: {
+                    grid: {
+                        display: false
+                    }
+                }
+            }
+        }
+    }
+);
+
+
+/* =====================================
+   TREND PERIOD FILTER
+===================================== */
+
+document.getElementById("trendPeriod").addEventListener(
+    "change",
+    function() {
+
+        const form = document.getElementById("reportFilterForm");
+
+        form.querySelector('[name="days"]').value = this.value;
+
+        form.submit();
+    }
+);
+
+
+/* =====================================
+   TABLE SEARCH
+===================================== */
+
+function searchReportTable() {
+
+    const search = document
+        .getElementById("reportSearch")
+        .value.toLowerCase();
+
+    const rows = document.querySelectorAll(
+        "#reportTable tbody tr"
+    );
+
+    rows.forEach(row => {
+
+        row.style.display =
+            row.innerText.toLowerCase().includes(search)
+                ? ""
+                : "none";
+
+    });
+}
+
+
+/* =====================================
+   EXPORT VISIBLE ROWS TO CSV
+===================================== */
+
+function exportReport() {
+
+    const table = document.getElementById("reportTable");
+
+    const rows = [
+        ...table.querySelectorAll("tr")
+    ].filter(row => {
+
+        return row.style.display !== "none"
+            && row.querySelectorAll("th, td").length > 1;
+
+    });
+
+    if (rows.length <= 1) {
+        alert("No visitor records available to export.");
+        return;
+    }
+
+    const csv = rows.map(row => {
+
+        return [
+            ...row.querySelectorAll("th, td")
+        ].map(cell => {
+
+            let value = cell.innerText
+                .trim()
+                .replace(/"/g, '""');
+
+            return `"${value}"`;
+
+        }).join(",");
+
+    }).join("\n");
+
+    const blob = new Blob(
+        ["\ufeff" + csv],
+        { type: "text/csv;charset=utf-8;" }
+    );
+
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = "visitor_report.csv";
+
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    URL.revokeObjectURL(url);
+}
+
+</script>
+
+
+{% endblock %}

@@ -1,0 +1,2674 @@
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
+from django.http import JsonResponse, HttpResponse
+from django.utils import timezone
+
+from .models import *
+from functools import wraps
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth import logout
+
+import csv
+from io import BytesIO
+from xml.sax.saxutils import escape
+
+from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill, Alignment
+
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A3, landscape
+from reportlab.lib.units import mm
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.enums import TA_CENTER, TA_LEFT
+from reportlab.platypus import (
+    SimpleDocTemplate,
+    LongTable,
+    TableStyle,
+    Paragraph,
+    Spacer
+)
+
+# Create your views here.
+import json
+from datetime import timedelta
+from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.models import User
+from django.shortcuts import render, redirect
+from django.contrib import messages
+from .models import Gatekeeper
+
+def admin_required(view_func):
+
+    @wraps(view_func)
+    def wrapper(request, *args, **kwargs):
+
+        if request.session.get('superadmin_logged_in'):
+            return view_func(request, *args, **kwargs)
+
+        messages.error(request, "Please login as Admin first.")
+        return redirect('login_page')
+
+    return wrapper
+
+
+
+def gatekeeper_required(view_func):
+
+    @wraps(view_func)
+    def wrapper(request, *args, **kwargs):
+
+        if not request.user.is_authenticated:
+            return redirect('login_page')
+
+        try:
+            gatekeeper = request.user.gatekeeper_profile
+        except Gatekeeper.DoesNotExist:
+            return redirect('login_page')
+
+        if gatekeeper.status != 'Active':
+            logout(request)
+            messages.error(request, "Your account is inactive.")
+            return redirect('login_page')
+
+        return view_func(request, *args, **kwargs)
+
+    return wrapper
+
+
+def module_permission_required(permission_key):
+
+    def decorator(view_func):
+
+        @wraps(view_func)
+        def wrapper(request, *args, **kwargs):
+
+            # Admin can access everything
+            if request.session.get('superadmin_logged_in'):
+                return view_func(request, *args, **kwargs)
+
+            # Check Gatekeeper login
+            if not request.user.is_authenticated:
+                return redirect('login_page')
+
+            try:
+                gatekeeper = request.user.gatekeeper_profile
+            except Gatekeeper.DoesNotExist:
+                return redirect('login_page')
+
+            # Check active status
+            if gatekeeper.status != 'Active':
+                logout(request)
+                messages.error(request, 'Your account is inactive.')
+                return redirect('login_page')
+
+            # Check permission
+            permission = GatekeeperPermission.objects.filter(
+                gatekeeper=gatekeeper
+            ).first()
+
+            if not permission or permission_key not in permission.sidebar_permissions:
+                messages.error(request, 'You do not have permission to access this page.')
+                return redirect('gatekeeper_dashboard')
+
+            return view_func(request, *args, **kwargs)
+
+        return wrapper
+
+    return decorator
+
+
+from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.models import User
+from django.shortcuts import render, redirect
+from django.contrib import messages
+from .models import Gatekeeper
+
+
+def login_view(request):
+
+    # Already logged in Admin
+    if request.session.get('superadmin_logged_in'):
+        return redirect('dashboard_page')
+
+    # Already logged in Gatekeeper
+    if request.user.is_authenticated:
+        if hasattr(request.user, 'gatekeeper_profile'):
+            return redirect('gatekeeper_dashboard')
+
+    if request.method == "POST":
+
+        email = request.POST.get('username', '').strip()
+        password = request.POST.get('password', '')
+        remember_me = request.POST.get('remember_me')
+
+        if not email or not password:
+            messages.error(request, "Please fill all fields.")
+            return render(request, 'login.html')
+
+        # 1. Admin Login
+        if (
+            email.lower() == "admin@gmail.com"
+            and password == "Admin@123"
+        ):
+
+            request.session['superadmin_logged_in'] = True
+
+            if remember_me:
+                request.session.set_expiry(1209600)
+            else:
+                request.session.set_expiry(0)
+
+            return redirect('dashboard_page')
+
+        # 2. Gatekeeper Login
+        try:
+            gatekeeper_user = User.objects.get(email__iexact=email)
+
+        except User.DoesNotExist:
+            messages.error(request, "Email does not exist.")
+            return render(request, 'login.html')
+
+        # Authenticate Gatekeeper
+        user = authenticate(
+            request,
+            username=gatekeeper_user.username,
+            password=password
+        )
+
+        if user is None:
+            messages.error(request, "Incorrect password.")
+            return render(request, 'login.html')
+
+        # Check Gatekeeper Profile
+        try:
+            gatekeeper = user.gatekeeper_profile
+
+        except Gatekeeper.DoesNotExist:
+            messages.error(request, "Gatekeeper profile not found.")
+            return render(request, 'login.html')
+
+        # Check Account Status
+        if gatekeeper.status != 'Active':
+            messages.error(
+                request,
+                f"Your account is {gatekeeper.status}. Contact Admin."
+            )
+            return render(request, 'login.html')
+
+        # Gatekeeper Login Successful
+        request.session.pop('superadmin_logged_in', None)
+
+        login(request, user)
+
+        if remember_me:
+            request.session.set_expiry(1209600)
+        else:
+            request.session.set_expiry(0)
+
+        return redirect('gatekeeper_dashboard')
+
+    return render(request, 'login.html')
+
+
+
+
+
+
+from django.contrib.auth.decorators import login_required
+
+
+
+from django.utils import timezone
+from django.db.models import Count
+from django.contrib.auth.decorators import login_required
+
+@login_required(login_url='login_page')
+@gatekeeper_required
+def gatekeeper_dashboard(request):
+
+    try:
+        gatekeeper = request.user.gatekeeper_profile
+
+    except Gatekeeper.DoesNotExist:
+        return redirect('login_page')
+
+    if gatekeeper.status != 'Active':
+        logout(request)
+        messages.error(request, 'Your account is inactive.')
+        return redirect('login_page')
+
+    today = timezone.localdate()
+
+    # Visitor database
+    visitors = Visitor.objects.all()
+
+    # Visitor Statistics
+    total_visitors = visitors.count()
+
+    today_visitors = visitors.filter(
+        visit_date=today
+    ).count()
+
+    currently_inside = visitors.filter(
+        status='Inside'
+    ).count()
+
+    checked_out = visitors.filter(
+        status='Checked Out'
+    ).count()
+
+    # Recent Visitors
+    recent_visitors = visitors.select_related(
+        'visitor_type',
+        'employee'
+    ).order_by(
+        '-visit_date',
+        '-entry_time'
+    )[:5]
+
+    context = {
+        'gatekeeper': gatekeeper,
+
+        'total_visitors': total_visitors,
+        'today_visitors': today_visitors,
+        'currently_inside': currently_inside,
+        'checked_out': checked_out,
+
+        'recent_visitors': recent_visitors,
+    }
+
+    return render(
+        request,
+        'gatekeeper_dashboard.html',
+        context
+    )
+
+
+def logout_view(request):
+
+    # Clear Admin session
+    request.session.pop('superadmin_logged_in', None)
+
+    # Logout Django User (Gatekeeper)
+    logout(request)
+
+    # Clear complete session
+    request.session.flush()
+
+    messages.success(request, 'You have been logged out successfully.')
+
+    return redirect('login_page')
+
+
+@admin_required
+def admin_dashboard_view(request):
+
+    today = timezone.localdate()
+
+    # Dashboard date filter: 7 or 30 days
+    try:
+        days = int(request.GET.get('days', 7))
+    except (ValueError, TypeError):
+        days = 7
+
+    if days not in [7, 30]:
+        days = 7
+
+    start_date = today - timedelta(days=days - 1)
+
+    visitors = Visitor.objects.all()
+
+    # =========================
+    # VISITOR STATISTICS
+    # =========================
+
+    total_visitors = visitors.count()
+
+    today_visitors = visitors.filter(
+        visit_date=today
+    ).count()
+
+    currently_inside = visitors.filter(
+        status='Inside'
+    ).count()
+
+    checked_out = visitors.filter(
+        status='Checked Out'
+    ).count()
+
+    # Previous day comparison
+    yesterday = today - timedelta(days=1)
+
+    yesterday_visitors = visitors.filter(
+        visit_date=yesterday
+    ).count()
+
+    # =========================
+    # ORGANIZATION STATISTICS
+    # =========================
+
+    total_employees = Employee.objects.count()
+
+    active_employees = Employee.objects.filter(
+        status='Active'
+    ).count()
+
+    total_gatekeepers = Gatekeeper.objects.count()
+
+    active_gatekeepers = Gatekeeper.objects.filter(
+        status='Active'
+    ).count()
+
+    total_visitor_types = VisitorType.objects.count()
+
+    total_departments = Department.objects.count()
+
+    total_designations = Designation.objects.count()
+
+    # Distinct gates assigned to Gatekeepers
+    total_assigned_gates = (
+        Gatekeeper.objects
+        .exclude(assigned_gate__isnull=True)
+        .exclude(assigned_gate='')
+        .values('assigned_gate')
+        .distinct()
+        .count()
+    )
+
+    # =========================
+    # VISITOR TREND CHART
+    # =========================
+
+    trend_data = visitors.filter(
+        visit_date__range=[start_date, today]
+    ).values('visit_date').annotate(
+        total=Count('id')
+    ).order_by('visit_date')
+
+    trend_map = {
+        item['visit_date']: item['total']
+        for item in trend_data
+    }
+
+    trend_labels = []
+    trend_counts = []
+
+    for i in range(days):
+        current_date = start_date + timedelta(days=i)
+
+        trend_labels.append(current_date.strftime('%d %b'))
+        trend_counts.append(trend_map.get(current_date, 0))
+
+    # =========================
+    # VISITOR TYPE CHART
+    # =========================
+
+    visitor_type_data = visitors.values(
+        'visitor_type__visitor_type_name'
+    ).annotate(
+        total=Count('id')
+    ).order_by('-total')
+
+    visitor_type_labels = [
+        item['visitor_type__visitor_type_name'] or 'Unknown'
+        for item in visitor_type_data
+    ]
+
+    visitor_type_counts = [
+        item['total']
+        for item in visitor_type_data
+    ]
+
+    # =========================
+    # DEPARTMENT-WISE VISITORS
+    # =========================
+
+    department_data = visitors.values(
+        'employee__department__department_name'
+    ).annotate(
+        total=Count('id')
+    ).order_by('-total')
+
+    department_labels = [
+        item['employee__department__department_name'] or 'Unassigned'
+        for item in department_data
+    ]
+
+    department_counts = [
+        item['total']
+        for item in department_data
+    ]
+
+    # =========================
+    # TOP EMPLOYEES RECEIVING VISITORS
+    # =========================
+
+    employee_data = visitors.values(
+        'employee__employee_name'
+    ).annotate(
+        total=Count('id')
+    ).order_by('-total')[:5]
+
+    employee_labels = [
+        item['employee__employee_name'] or 'Unknown'
+        for item in employee_data
+    ]
+
+    employee_counts = [
+        item['total']
+        for item in employee_data
+    ]
+
+    # =========================
+    # RECENT VISITORS
+    # =========================
+
+    recent_visitors = visitors.select_related(
+        'visitor_type',
+        'employee'
+    ).order_by('-visit_date', '-entry_time')[:8]
+
+    context = {
+
+        # Visitor statistics
+        'total_visitors': total_visitors,
+        'today_visitors': today_visitors,
+        'currently_inside': currently_inside,
+        'checked_out': checked_out,
+        'yesterday_visitors': yesterday_visitors,
+
+        # Organization statistics
+        'total_employees': total_employees,
+        'active_employees': active_employees,
+        'total_gatekeepers': total_gatekeepers,
+        'active_gatekeepers': active_gatekeepers,
+        'total_visitor_types': total_visitor_types,
+        'total_departments': total_departments,
+        'total_designations': total_designations,
+        'total_assigned_gates': total_assigned_gates,
+
+        # Chart data
+        'trend_labels': json.dumps(trend_labels),
+        'trend_counts': json.dumps(trend_counts),
+
+        'visitor_type_labels': json.dumps(visitor_type_labels),
+        'visitor_type_counts': json.dumps(visitor_type_counts),
+
+        'department_labels': json.dumps(department_labels),
+        'department_counts': json.dumps(department_counts),
+
+        'employee_labels': json.dumps(employee_labels),
+        'employee_counts': json.dumps(employee_counts),
+
+        # Recent visitors
+        'recent_visitors': recent_visitors,
+
+        # Filter
+        'selected_days': days,
+    }
+
+    return render(request, 'admin_dashboard.html', context)
+
+
+from django.db.models import Count
+from .models import Visitor
+
+@module_permission_required('visitor_list')
+def visitor_list(request):
+
+    visitors = Visitor.objects.select_related(
+        'visitor_type',
+        'employee'
+    ).all()
+    
+    
+
+    total_visitors = visitors.count()
+    inside_visitors = visitors.filter(status='Inside').count()
+    checked_out_visitors = visitors.filter(status='Checked Out').count()
+
+    context = {
+        'visitors': visitors,
+        'total_visitors': total_visitors,
+        'inside_visitors': inside_visitors,
+        'checked_out_visitors': checked_out_visitors,
+    }
+
+    return render(request, 'visitor_list.html', context)
+
+@module_permission_required('add_visitor')
+def add_visitor(request):
+
+    if request.method == 'POST':
+
+        visitor_name = request.POST.get('visitor_name')
+        mobile = request.POST.get('mobile')
+        email = request.POST.get('email')
+        visitor_type_id = request.POST.get('visitor_type')
+        address = request.POST.get('address')
+        employee_id = request.POST.get('employee')
+        purpose = request.POST.get('purpose')
+        expected_exit_time = request.POST.get('expected_exit_time')
+        vehicle_number = request.POST.get('vehicle_number')
+
+        # Check whether logged-in user is Admin or Gatekeeper
+        is_admin = request.session.get('superadmin_logged_in', False)
+
+        try:
+            settings_obj = SystemSettings.objects.filter(pk=1).first()
+
+            default_status = (
+                settings_obj.default_visitor_status
+                if settings_obj else "Inside"
+            )
+
+            if default_status not in ["Inside", "Checked Out"]:
+                default_status = "Inside"
+
+            # Gatekeeper request: wait for approval
+            if is_admin:
+                approval_status = "Approved"
+                visitor_status = default_status
+                approved_at = timezone.now()
+            else:
+                approval_status = "Pending"
+                visitor_status = "Checked Out"
+                approved_at = None
+
+            visitor = Visitor.objects.create(
+                visitor_name=visitor_name,
+                mobile=mobile,
+                email=email or None,
+                visitor_type_id=visitor_type_id,
+                address=address or None,
+                employee_id=employee_id,
+                purpose=purpose,
+                visit_date=timezone.localdate(),
+                entry_time=timezone.localtime().time().replace(
+                    microsecond=0
+                ),
+                expected_exit_time=expected_exit_time or None,
+                vehicle_number=vehicle_number or None,
+                status=visitor_status,
+                approval_status=approval_status,
+                approved_at=approved_at
+            )
+
+            # Admin notification
+            if not is_admin:
+                AdminNotification.objects.create(
+                    title="Visitor Approval Required",
+                    message=(
+                        f"{visitor.visitor_name} is waiting for Admin approval."
+                    )
+                )
+
+                messages.success(
+                    request,
+                    "Visitor request submitted. Waiting for Admin approval."
+                )
+
+            else:
+                if settings_obj and settings_obj.notify_new_visitor:
+                    AdminNotification.objects.create(
+                        title="New Visitor Registered",
+                        message=(
+                            f"{visitor.visitor_name} has been registered successfully."
+                        )
+                    )
+
+                if settings_obj and settings_obj.notify_checkin and visitor.status == "Inside":
+                    AdminNotification.objects.create(
+                        title="Visitor Check-in",
+                        message=f"{visitor.visitor_name} has checked in."
+                    )
+
+                messages.success(
+                    request,
+                    "Visitor registered successfully!"
+                )
+
+            return redirect('visitor_list')
+
+        except (
+            ValueError,
+            TypeError,
+            VisitorType.DoesNotExist,
+            Employee.DoesNotExist
+        ):
+            messages.error(
+                request,
+                "Please enter valid visitor details."
+            )
+            return redirect('add_visitor')
+
+    visitor_types = VisitorType.objects.filter(status='Active')
+    employees = Employee.objects.filter(status='Active')
+
+    context = {
+        'visitor_types': visitor_types,
+        'employees': employees,
+        'today': timezone.localdate()
+    }
+
+    return render(request, 'add_visitor.html', context)
+
+# ==================================
+# PENDING VISITOR APPROVAL LIST
+# ==================================
+
+@admin_required
+def pending_visitor_approvals(request):
+
+    pending_visitors = Visitor.objects.filter(
+        approval_status='Pending'
+    ).select_related(
+        'visitor_type',
+        'employee'
+    ).order_by('-created_at')
+
+    context = {
+        'pending_visitors': pending_visitors,
+        'total_pending': pending_visitors.count()
+    }
+
+    return render(
+        request,
+        'pending_visitor_approvals.html',
+        context
+    )
+
+
+# ==================================
+# APPROVE VISITOR
+# ==================================
+
+@admin_required
+def approve_visitor(request, visitor_id):
+
+    if request.method == 'POST':
+
+        visitor = get_object_or_404(
+            Visitor,
+            id=visitor_id,
+            approval_status='Pending'
+        )
+
+        visitor.approval_status = 'Approved'
+        visitor.approved_at = timezone.now()
+
+        # Actual check-in only after approval
+        visitor.status = 'Inside'
+        visitor.entry_time = timezone.localtime().time().replace(
+            microsecond=0
+        )
+
+        visitor.save()
+
+        settings_obj = SystemSettings.objects.filter(pk=1).first()
+
+        if settings_obj and settings_obj.notify_checkin:
+            AdminNotification.objects.create(
+                title="Visitor Approved",
+                message=f"{visitor.visitor_name} has been approved and checked in."
+            )
+
+        messages.success(
+            request,
+            f"{visitor.visitor_name} approved successfully!"
+        )
+
+    return redirect('pending_visitor_approvals')
+
+
+# ==================================
+# REJECT VISITOR
+# ==================================
+
+@admin_required
+def reject_visitor(request, visitor_id):
+
+    if request.method == 'POST':
+
+        visitor = get_object_or_404(
+            Visitor,
+            id=visitor_id,
+            approval_status='Pending'
+        )
+
+        rejection_reason = request.POST.get(
+            'rejection_reason',
+            ''
+        ).strip()
+
+        visitor.approval_status = 'Rejected'
+        visitor.rejection_reason = rejection_reason
+        visitor.save(
+            update_fields=[
+                'approval_status',
+                'rejection_reason'
+            ]
+        )
+
+        AdminNotification.objects.create(
+            title="Visitor Request Rejected",
+            message=f"{visitor.visitor_name}'s visitor request was rejected."
+        )
+
+        messages.warning(
+            request,f"{visitor.visitor_name}'s request has been rejected.")
+
+    return redirect('pending_visitor_approvals')
+    
+def mark_out_visitor(request, visitor_id):
+
+    if request.method == 'POST':
+
+        visitor = get_object_or_404(Visitor, id=visitor_id)
+
+        if visitor.status == 'Inside':
+
+            visitor.exit_time = timezone.localtime().time().replace(
+                microsecond=0
+            )
+
+            visitor.status = 'Checked Out'
+
+            visitor.save(update_fields=['exit_time', 'status'])
+
+            
+            settings_obj = SystemSettings.objects.filter(pk=1).first()
+
+            if settings_obj and settings_obj.notify_checkout:
+                AdminNotification.objects.create(
+                    title="Visitor Checked Out",
+                    message=f"{visitor.visitor_name} has checked out."
+                )
+
+
+            messages.success(
+                request,
+                f'{visitor.visitor_name} marked out successfully!'
+            )
+
+        else:
+            messages.warning(
+                request,
+                'This visitor has already been checked out.'
+            )
+
+    return redirect('visitor_list')
+
+
+def view_visitor(request, visitor_id):
+
+    visitor = get_object_or_404(
+        Visitor.objects.select_related('visitor_type', 'employee'),
+        id=visitor_id
+    )
+
+    return render(request, 'view_visitor.html', {
+        'visitor': visitor
+    })
+    
+def delete_visitor(request, visitor_id):
+
+    if request.method == 'POST':
+
+        visitor = get_object_or_404(Visitor, id=visitor_id)
+
+        visitor_name = visitor.visitor_name
+
+        visitor.delete()
+
+        messages.success(
+            request,
+            f'{visitor_name} deleted successfully!'
+        )
+
+    return redirect('visitor_list')
+
+@module_permission_required('employees')
+def employee_view(request):
+
+    # ADD EMPLOYEE
+    if request.method == 'POST':
+
+        action = request.POST.get('action')
+
+        if action == 'add':
+
+            employee_id = request.POST.get('employee_id')
+            email = request.POST.get('email')
+
+            if Employee.objects.filter(employee_id=employee_id).exists():
+                messages.error(request, 'Employee ID already exists.')
+
+            elif Employee.objects.filter(email=email).exists():
+                messages.error(request, 'Email already exists.')
+
+            else:
+
+                Employee.objects.create(
+                    employee_name=request.POST.get('employee_name'),
+                    employee_id=employee_id,
+                    email=email,
+                    mobile=request.POST.get('mobile'),
+                    department_id=request.POST.get('department'),
+                    designation_id=request.POST.get('designation'),
+                    joining_date=request.POST.get('joining_date'),
+                    status=request.POST.get('status'),
+                    address=request.POST.get('address'),
+                    photo=request.FILES.get('photo')
+                )
+
+                messages.success(request, 'Employee added successfully.')
+
+        # EDIT EMPLOYEE
+        elif action == 'edit':
+
+            employee_id = request.POST.get('employee_pk')
+            employee = get_object_or_404(Employee, id=employee_id)
+
+            new_emp_id = request.POST.get('employee_id')
+            new_email = request.POST.get('email')
+
+            if Employee.objects.filter(
+                employee_id=new_emp_id
+            ).exclude(id=employee.id).exists():
+
+                messages.error(request, 'Employee ID already exists.')
+
+            elif Employee.objects.filter(
+                email=new_email
+            ).exclude(id=employee.id).exists():
+
+                messages.error(request, 'Email already exists.')
+
+            else:
+
+                employee.employee_name = request.POST.get('employee_name')
+                employee.employee_id = new_emp_id
+                employee.email = new_email
+                employee.mobile = request.POST.get('mobile')
+                employee.department_id = request.POST.get('department')
+                employee.designation_id = request.POST.get('designation')
+                employee.joining_date = request.POST.get('joining_date')
+                employee.status = request.POST.get('status')
+                employee.address = request.POST.get('address')
+
+                if request.FILES.get('photo'):
+                    employee.photo = request.FILES.get('photo')
+
+                employee.save()
+
+                messages.success(request, 'Employee updated successfully.'  )
+
+        # DELETE EMPLOYEE
+        elif action == 'delete':
+
+            employee_id = request.POST.get('employee_pk')
+            employee = get_object_or_404(Employee, id=employee_id)
+
+            employee.delete()
+
+            messages.success(request, 'Employee deleted successfully.')
+
+        return redirect('employee_list')
+
+    # EMPLOYEE LIST
+    employees = Employee.objects.select_related(
+        'department', 'designation'
+    ).all()
+
+    departments = Department.objects.filter(status='Active')
+    designations = Designation.objects.filter(status='Active')
+
+    context = {
+        'employees': employees,
+        'departments': departments,
+        'designations': designations,
+
+        'total_employees': employees.count(),
+        'active_employees': employees.filter(status='Active').count(),
+        'inactive_employees': employees.filter(status='Inactive').count(),
+    }
+
+    return render(request, 'employee_list.html', context)
+
+def export_employees(request, file_format):
+
+    employees = Employee.objects.select_related(
+        'department',
+        'designation'
+    ).order_by('employee_id')
+
+    headers = [
+        'Employee ID',
+        'Employee Name',
+        'Email',
+        'Mobile',
+        'Department',
+        'Designation',
+        'Joining Date',
+        'Status',
+        'Address'
+    ]
+
+    rows = []
+
+    for employee in employees:
+        rows.append([
+            employee.employee_id,
+            employee.employee_name,
+            employee.email,
+            employee.mobile,
+            employee.department.department_name,
+            employee.designation.designation_name,
+            employee.joining_date.strftime('%d-%m-%Y'),
+            employee.status,
+            employee.address or ''
+        ])
+
+    # CSV EXPORT
+    if file_format == 'csv':
+
+        response = HttpResponse(
+            content_type='text/csv; charset=utf-8'
+        )
+
+        response['Content-Disposition'] = (
+            'attachment; filename="employees.csv"'
+        )
+
+        response.write('\ufeff')
+
+        writer = csv.writer(response)
+        writer.writerow(headers)
+        writer.writerows(rows)
+
+        return response
+
+    # EXCEL EXPORT
+    elif file_format == 'excel':
+
+        workbook = Workbook()
+        worksheet = workbook.active
+        worksheet.title = 'Employees'
+
+        worksheet.append(headers)
+
+        for row in rows:
+            worksheet.append(row)
+
+        # Header styling
+        for cell in worksheet[1]:
+            cell.font = cell.font.copy(
+                bold=True,
+                color='FFFFFF'
+            )
+            cell.fill = __import__('openpyxl').styles.PatternFill(
+                fill_type='solid',
+                fgColor='1677D2'
+            )
+
+        # Column widths
+        widths = [15, 22, 30, 16, 22, 22, 16, 12, 30]
+
+        for index, width in enumerate(widths, start=1):
+            worksheet.column_dimensions[
+                worksheet.cell(row=1, column=index).column_letter
+            ].width = width
+
+        worksheet.freeze_panes = 'A2'
+        worksheet.auto_filter.ref = worksheet.dimensions
+
+        response = HttpResponse(
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        )
+
+        response['Content-Disposition'] = (
+            'attachment; filename="employees.xlsx"'
+        )
+
+        workbook.save(response)
+
+        return response
+
+    # PDF EXPORT
+    elif file_format == 'pdf':
+
+        buffer = BytesIO()
+
+        document = SimpleDocTemplate(
+            buffer,
+            pagesize=landscape(A4),
+            rightMargin=20,
+            leftMargin=20,
+            topMargin=25,
+            bottomMargin=25
+        )
+
+        styles = getSampleStyleSheet()
+
+        title_style = ParagraphStyle(
+            'EmployeeTitle',
+            parent=styles['Title'],
+            alignment=TA_CENTER,
+            textColor=colors.HexColor('#1677D2'),
+            fontSize=18,
+            spaceAfter=15
+        )
+
+        elements = [
+            Paragraph('VisitorDesk - Employee Report', title_style),
+            Spacer(1, 10)
+        ]
+
+        pdf_data = [[
+            'Employee ID', 'Name', 'Email', 'Mobile',
+            'Department', 'Designation', 'Joining Date',
+            'Status', 'Address'
+        ]]
+
+        for row in rows:
+            pdf_data.append([
+                Paragraph(str(value), styles['BodyText'])
+                for value in row
+            ])
+
+        table = Table(
+            pdf_data,
+            repeatRows=1,
+            colWidths=[65, 80, 115, 65, 85, 85, 65, 45, 100]
+        )
+
+        table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1677D2')),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 7),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('ROWBACKGROUNDS', (0, 1), (-1, -1), [
+                colors.white,
+                colors.HexColor('#F2F6FA')
+            ]),
+            ('TOPPADDING', (0, 0), (-1, -1), 7),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 7),
+        ]))
+
+        elements.append(table)
+        document.build(elements)
+
+        pdf = buffer.getvalue()
+        buffer.close()
+
+        response = HttpResponse(
+            pdf,
+            content_type='application/pdf'
+        )
+
+        response['Content-Disposition'] = (
+            'attachment; filename="employees.pdf"'
+        )
+
+        return response
+
+    return HttpResponse('Invalid export format', status=400)
+
+def get_designations(request):
+
+    department_id = request.GET.get('department_id')
+
+    if not department_id:
+        return JsonResponse([], safe=False)
+
+    designations = Designation.objects.filter(
+        department_id=department_id,
+        status='Active'
+    ).values('id', 'designation_name')
+
+    return JsonResponse(list(designations), safe=False)
+
+
+def gatekeeper_view(request):
+
+    if request.method == 'POST':
+
+        action = request.POST.get('action')
+
+        # ==============================
+        # ADD GATEKEEPER
+        # ==============================
+        if action == 'add':
+
+            employee_id = request.POST.get('employee_id')
+            name = request.POST.get('name', '').strip()
+            email = request.POST.get('email', '').strip().lower()
+
+            password = request.POST.get('password', '')
+            confirm_password = request.POST.get('confirm_password', '')
+
+            # Check Employee ID
+            if Gatekeeper.objects.filter(employee_id=employee_id).exists():
+
+                messages.error(request, 'Employee ID already exists.')
+
+            else:
+
+                # Validate Password
+                if not password or not confirm_password:
+
+                    messages.error(request, 'Please enter password.')
+
+                    return redirect('gatekeepers_page')
+
+                elif password != confirm_password:
+
+                    messages.error(request, 'Passwords do not match.')
+
+                    return redirect('gatekeepers_page')
+
+                elif len(password) < 8:
+
+                    messages.error(request, 'Password must be at least 8 characters.')
+
+                    return redirect('gatekeepers_page')
+
+                else:
+
+                    # Automatic Username
+                    username = email if email else name
+
+                    # Check Username
+                    if User.objects.filter(username__iexact=username).exists():
+
+                        messages.error(request, 'Username already exists.')
+
+                    else:
+
+                        try:
+
+                            # Create Django User
+                            user = User.objects.create_user(
+                                username=username,
+                                email=email,
+                                password=password
+                            )
+
+                            # Create Gatekeeper Profile
+                            gatekeeper = Gatekeeper.objects.create(
+                                user=user,
+                                name=name,
+                                employee_id=employee_id,
+                                mobile=request.POST.get('mobile'),
+                                email=email,
+                                gender=request.POST.get('gender'),
+                                assigned_gate='Main Gate',
+                                shift=request.POST.get('shift'),
+                                joining_date=request.POST.get('joining_date'),
+                                address=request.POST.get('address'),
+                                status=request.POST.get('status'),
+                                photo=request.FILES.get('photo'),
+                            )
+
+                            messages.success(
+                                request,
+                                'Gatekeeper added successfully. Login account created.'
+                            )
+
+                        except Exception:
+                            # Remove created account if profile creation fails
+                            if 'user' in locals() and user.pk:
+                                user.delete()
+
+                            messages.error(
+                                request,
+                                'Unable to create Gatekeeper account.'
+                            )
+
+        # ==============================
+        # EDIT GATEKEEPER
+        # ==============================
+        
+        elif action == 'edit':
+
+            gatekeeper_id = request.POST.get('gatekeeper_id')
+
+            gatekeeper = get_object_or_404(
+                Gatekeeper,
+                id=gatekeeper_id
+            )
+
+            employee_id = request.POST.get('employee_id')
+
+            if Gatekeeper.objects.filter(
+                employee_id=employee_id
+            ).exclude(id=gatekeeper.id).exists():
+
+                messages.error(request, 'Employee ID already exists.')
+
+            else:
+
+                new_password = request.POST.get('new_password', '')
+                confirm_new_password = request.POST.get('confirm_new_password', '')
+
+                # Password validation
+                if new_password or confirm_new_password:
+
+                    if not new_password or not confirm_new_password:
+                        messages.error(
+                            request,
+                            'Please fill both password fields.'
+                        )
+                        return redirect('gatekeepers_page')
+
+                    elif new_password != confirm_new_password:
+                        messages.error(
+                            request,
+                            'New passwords do not match.'
+                        )
+                        return redirect('gatekeepers_page')
+
+                    elif len(new_password) < 8:
+                        messages.error(
+                            request,
+                            'Password must be at least 8 characters.'
+                        )
+                        return redirect('gatekeepers_page')
+
+                    elif not gatekeeper.user:
+                        messages.error(
+                            request,
+                            'Login account not found for this Gatekeeper.'
+                        )
+                        return redirect('gatekeepers_page')
+
+                    else:
+                        gatekeeper.user.set_password(new_password)
+                        gatekeeper.user.save()
+
+                # Update Gatekeeper Details
+                gatekeeper.name = request.POST.get('name')
+                gatekeeper.employee_id = employee_id
+                gatekeeper.mobile = request.POST.get('mobile')
+                gatekeeper.email = request.POST.get('email')
+                gatekeeper.gender = request.POST.get('gender')
+                gatekeeper.assigned_gate = 'Main Gate'
+                gatekeeper.shift = request.POST.get('shift')
+                gatekeeper.joining_date = request.POST.get('joining_date')
+                gatekeeper.address = request.POST.get('address')
+                gatekeeper.status = request.POST.get('status')
+
+                if request.FILES.get('photo'):
+                    gatekeeper.photo = request.FILES.get('photo')
+
+                gatekeeper.save()
+
+                messages.success(
+                    request,
+                    'Gatekeeper details updated successfully.'
+                )
+
+
+        # ==============================
+        # DELETE GATEKEEPER
+        # ==============================
+        elif action == 'delete':
+
+            gatekeeper_id = request.POST.get('gatekeeper_id')
+
+            gatekeeper = get_object_or_404(
+                Gatekeeper,
+                id=gatekeeper_id
+            )
+
+            gatekeeper.delete()
+
+            messages.success(request, 'Gatekeeper deleted successfully.')
+
+        return redirect('gatekeepers_page')
+
+    # ==============================
+    # GATEKEEPER LIST
+    # ==============================
+
+    gatekeepers = Gatekeeper.objects.all()
+
+    context = {
+        'gatekeepers': gatekeepers,
+        'total_gatekeepers': gatekeepers.count(),
+        'active_gatekeepers': gatekeepers.filter(status='Active').count(),
+        'inactive_gatekeepers': gatekeepers.filter(status='Inactive').count(),
+    }
+
+    return render(request, 'gatekeeper_list.html', context)
+
+
+def master_view(request):
+
+    if request.method == 'POST':
+
+        action = request.POST.get('action')
+
+        # ADD VISITOR TYPE
+        if action == 'add':
+
+            name = request.POST.get('visitor_type_name', '').strip()
+            description = request.POST.get('description', '').strip()
+            status = request.POST.get('status', 'Active')
+
+            if not name:
+                messages.error(request, 'Visitor Type Name is required.')
+
+            elif status not in ['Active', 'Inactive']:
+                messages.error(request, 'Invalid status selected.')
+
+            elif VisitorType.objects.filter(
+                visitor_type_name__iexact=name
+            ).exists():
+
+                messages.error(request, 'Visitor Type already exists.')
+
+            else:
+                VisitorType.objects.create(
+                    visitor_type_name=name,
+                    description=description,
+                    status=status
+                )
+
+                messages.success(request, 'Visitor Type added successfully!')
+
+        # EDIT VISITOR TYPE
+        elif action == 'edit':
+
+            visitor_id = request.POST.get('visitor_type_id')
+            name = request.POST.get('visitor_type_name', '').strip()
+            description = request.POST.get('description', '').strip()
+            status = request.POST.get('status', 'Active')
+
+            visitor = get_object_or_404(VisitorType, id=visitor_id)
+
+            if not name:
+                messages.error(request, 'Visitor Type Name is required.')
+
+            elif status not in ['Active', 'Inactive']:
+                messages.error(request, 'Invalid status selected.')
+
+            elif VisitorType.objects.filter(
+                visitor_type_name__iexact=name
+            ).exclude(id=visitor.id).exists():
+
+                messages.error(request, 'This Visitor Type already exists.')
+
+            else:
+                visitor.visitor_type_name = name
+                visitor.description = description
+                visitor.status = status
+                visitor.save()
+
+                messages.success(request, 'Visitor Type updated successfully!')
+
+        # DELETE VISITOR TYPE
+        elif action == 'delete':
+
+            visitor_id = request.POST.get('visitor_type_id')
+
+            visitor = get_object_or_404(VisitorType, id=visitor_id)
+
+            visitor.delete()
+
+            messages.success(request, 'Visitor Type deleted successfully!')
+
+        else:
+            messages.error(request, 'Invalid action.')
+
+        return redirect('visitor_types_page')
+
+    # DISPLAY VISITOR TYPES
+    visitor_types = VisitorType.objects.all().order_by('-id')
+
+    context = {
+        'visitor_types': visitor_types,
+        'total_types': visitor_types.count(),
+        'active_types': visitor_types.filter(status='Active').count(),
+        'inactive_types': visitor_types.filter(status='Inactive').count(),
+    }
+
+    return render(request, 'visitor_types.html', context)
+
+
+
+def department_view(request):
+
+    if request.method == 'POST':
+
+        action = request.POST.get('action')
+
+        # ADD DEPARTMENT
+        if action == 'add':
+
+            name = request.POST.get('department_name', '').strip()
+            description = request.POST.get('description', '').strip()
+            status = request.POST.get('status', 'Active')
+
+            if not name:
+                messages.error(request, 'Department Name is required.')
+
+            elif status not in ['Active', 'Inactive']:
+                messages.error(request, 'Invalid status selected.')
+
+            elif Department.objects.filter(
+                department_name__iexact=name
+            ).exists():
+                messages.error(request, 'Department already exists.')
+
+            else:
+                Department.objects.create(
+                    department_name=name,
+                    description=description,
+                    status=status
+                )
+
+                messages.success(
+                    request,
+                    'Department added successfully!'
+                )
+
+        # EDIT DEPARTMENT
+        elif action == 'edit':
+
+            department_id = request.POST.get('department_id')
+            department = get_object_or_404(
+                Department,
+                id=department_id
+            )
+
+            name = request.POST.get('department_name', '').strip()
+            description = request.POST.get('description', '').strip()
+            status = request.POST.get('status', 'Active')
+
+            if not name:
+                messages.error(request, 'Department Name is required.')
+
+            elif status not in ['Active', 'Inactive']:
+                messages.error(request, 'Invalid status selected.')
+
+            elif Department.objects.filter(
+                department_name__iexact=name
+            ).exclude(id=department.id).exists():
+                messages.error(request, 'Department already exists.')
+
+            else:
+                department.department_name = name
+                department.description = description
+                department.status = status
+                department.save()
+
+                messages.success(
+                    request,
+                    'Department updated successfully!'
+                )
+
+        # DELETE DEPARTMENT
+        elif action == 'delete':
+
+            department_id = request.POST.get('department_id')
+
+            department = get_object_or_404(
+                Department,
+                id=department_id
+            )
+
+            # Check assigned designations
+            if Designation.objects.filter(
+                department=department
+            ).exists():
+
+                messages.error(
+                    request,
+                    f"Cannot delete '{department.department_name}'. "
+                    "This department has designations assigned."
+                )
+
+            # Check assigned employees
+            elif Employee.objects.filter(
+                department=department
+            ).exists():
+
+                messages.error(
+                    request,
+                    f"Cannot delete '{department.department_name}'. "
+                    "This department is assigned to employees."
+                )
+
+            else:
+                department.delete()
+
+                messages.success(
+                    request,
+                    'Department deleted successfully!'
+                )
+
+        else:
+            messages.error(request, 'Invalid action.')
+
+        return redirect('departments_page')
+
+    # DISPLAY DEPARTMENTS
+    departments = Department.objects.all()
+
+    context = {
+        'departments': departments,
+        'total_departments': departments.count(),
+        'active_departments': departments.filter(
+            status='Active'
+        ).count(),
+        'inactive_departments': departments.filter(
+            status='Inactive'
+        ).count(),
+    }
+
+    return render(request, 'departments.html', context)
+
+
+
+
+def designation_view(request):
+
+    if request.method == 'POST':
+
+        action = request.POST.get('action')
+
+        # ADD DESIGNATION
+        if action == 'add':
+
+            name = request.POST.get('designation_name', '').strip()
+            department_id = request.POST.get('department')
+            description = request.POST.get('description', '').strip()
+            status = request.POST.get('status', 'Active')
+
+            department = get_object_or_404(
+                Department, id=department_id
+            ) if department_id else None
+
+            if not name:
+                messages.error(request, 'Designation Name is required.')
+
+            elif not department:
+                messages.error(request, 'Please select a department.')
+
+            elif status not in ['Active', 'Inactive']:
+                messages.error(request, 'Invalid status selected.')
+
+            elif Designation.objects.filter(
+                designation_name__iexact=name,
+                department=department
+            ).exists():
+                messages.error(
+                    request,
+                    'This designation already exists in this department.'
+                )
+
+            else:
+                Designation.objects.create(
+                    designation_name=name,
+                    department=department,
+                    description=description,
+                    status=status
+                )
+
+                messages.success(
+                    request,
+                    'Designation added successfully!'
+                )
+
+        # EDIT DESIGNATION
+        elif action == 'edit':
+
+            designation_id = request.POST.get('designation_id')
+            designation = get_object_or_404(
+                Designation, id=designation_id
+            )
+
+            name = request.POST.get('designation_name', '').strip()
+            department_id = request.POST.get('department')
+            description = request.POST.get('description', '').strip()
+            status = request.POST.get('status', 'Active')
+
+            department = get_object_or_404(
+                Department, id=department_id
+            ) if department_id else None
+
+            if not name:
+                messages.error(request, 'Designation Name is required.')
+
+            elif not department:
+                messages.error(request, 'Please select a department.')
+
+            elif status not in ['Active', 'Inactive']:
+                messages.error(request, 'Invalid status selected.')
+
+            elif Designation.objects.filter(
+                designation_name__iexact=name,
+                department=department
+            ).exclude(id=designation.id).exists():
+                messages.error(
+                    request,
+                    'This designation already exists in this department.'
+                )
+
+            else:
+                designation.designation_name = name
+                designation.department = department
+                designation.description = description
+                designation.status = status
+                designation.save()
+
+                messages.success(
+                    request,
+                    'Designation updated successfully!'
+                )
+
+        # DELETE DESIGNATION
+        elif action == 'delete':
+
+            designation_id = request.POST.get('designation_id')
+            designation = get_object_or_404(
+                Designation, id=designation_id
+            )
+
+            # CHECK EMPLOYEE ASSIGNMENT
+            if Employee.objects.filter(
+                designation=designation
+            ).exists():
+
+                messages.error(
+                    request,
+                    f"Cannot delete '{designation.designation_name}'. "
+                    "This designation is assigned to an employee."
+                )
+
+            else:
+                designation.delete()
+
+                messages.success(
+                    request,
+                    'Designation deleted successfully!'
+                )
+
+        else:
+            messages.error(request, 'Invalid action.')
+
+        return redirect('designations_page')
+
+    # DISPLAY DESIGNATIONS
+    designations = Designation.objects.select_related(
+        'department'
+    ).all()
+
+    departments = Department.objects.filter(status='Active')
+
+    context = {
+        'designations': designations,
+        'departments': departments,
+        'total_designations': designations.count(),
+        'active_designations': designations.filter(
+            status='Active'
+        ).count(),
+        'inactive_designations': designations.filter(
+            status='Inactive'
+        ).count(),
+    }
+
+    return render(request, 'designations.html', context)
+
+def export_visitors(request, file_format):
+
+    visitors = Visitor.objects.select_related(
+        'visitor_type', 'employee'
+    ).all().order_by('-created_at')
+
+    # Common data for all formats
+    headers = [
+        'Visitor ID',
+        'Visitor Name',
+        'Mobile',
+        'Email',
+        'Visitor Type',
+        'Address',
+        'To Visit',
+        'Purpose',
+        'Visit Date',
+        'Entry Time',
+        'Expected Exit Time',
+        'Exit Time',
+        'Vehicle Number',
+        'Status'
+    ]
+
+    rows = []
+
+    for visitor in visitors:
+
+        rows.append([
+            visitor.visitor_id,
+            visitor.visitor_name,
+            visitor.mobile,
+            visitor.email or '--',
+            visitor.visitor_type.visitor_type_name,
+            visitor.address or '--',
+            visitor.employee.employee_name,
+            visitor.purpose,
+            visitor.visit_date.strftime('%d-%m-%Y'),
+            visitor.entry_time.strftime('%I:%M %p') if visitor.entry_time else '--',
+            visitor.expected_exit_time.strftime('%I:%M %p') if visitor.expected_exit_time else '--',
+            visitor.exit_time.strftime('%I:%M %p') if visitor.exit_time else '--',
+            visitor.vehicle_number or '--',
+            visitor.status
+        ])
+
+    
+
+    # CSV Export
+    if file_format == 'csv':
+
+        response = HttpResponse(
+            content_type='text/csv'
+        )
+
+        response['Content-Disposition'] = (
+            'attachment; filename="visitor_report.csv"'
+        )
+
+        response.write('\ufeff')
+
+        writer = csv.writer(response)
+
+        writer.writerow(headers)
+        writer.writerows(rows)
+
+        return response
+
+    # Excel Export
+    elif file_format == 'excel':
+
+        workbook = Workbook()
+        sheet = workbook.active
+        sheet.title = 'Visitor Report'
+
+        sheet.append(headers)
+
+        for row in rows:
+            sheet.append(row)
+
+        # Column widths
+        widths = [
+    18, 25, 16, 28, 20, 30, 25,
+    20, 18, 18, 22, 18, 20, 16
+    ]
+
+        for index, width in enumerate(widths, start=1):
+            sheet.column_dimensions[
+                chr(64 + index)
+            ].width = width
+
+        # Header styling
+        for cell in sheet[1]:
+            cell.font = cell.font.copy(bold=True, color='FFFFFF')
+            cell.fill = __import__(
+                'openpyxl'
+            ).styles.PatternFill(
+                start_color='2563EB',
+                end_color='2563EB',
+                fill_type='solid'
+            )
+
+        output = BytesIO()
+        workbook.save(output)
+        output.seek(0)
+
+        response = HttpResponse(
+            output.getvalue(),
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        )
+
+        response['Content-Disposition'] = (
+            'attachment; filename="visitor_report.xlsx"'
+        )
+
+        return response
+
+    # PDF Export
+        # ================= PDF EXPORT =================
+
+    elif file_format == 'pdf':
+
+        output = BytesIO()
+
+        document = SimpleDocTemplate(
+            output,
+            pagesize=landscape(A3),
+            rightMargin=15 * mm,
+            leftMargin=15 * mm,
+            topMargin=15 * mm,
+            bottomMargin=15 * mm
+        )
+
+        # Header style
+        header_style = ParagraphStyle(
+            'HeaderStyle',
+            fontName='Helvetica-Bold',
+            fontSize=7,
+            leading=9,
+            textColor=colors.white,
+            alignment=TA_CENTER
+        )
+
+        # Body style
+        body_style = ParagraphStyle(
+            'BodyStyle',
+            fontName='Helvetica',
+            fontSize=7,
+            leading=9,
+            textColor=colors.black,
+            alignment=TA_LEFT,
+            wordWrap='CJK'
+        )
+
+        # Convert data into wrapped paragraphs
+        pdf_data = []
+
+        # Header row
+        pdf_data.append([
+            Paragraph(escape(str(col)), header_style)
+            for col in headers
+        ])
+
+        # Data rows
+        for row in rows:
+            pdf_data.append([
+                Paragraph(escape(str(value)), body_style)
+                for value in row
+            ])
+
+        # Column widths - total 1110 points
+        column_widths = [
+            70,   # Visitor ID
+            90,   # Visitor Name
+            65,   # Mobile
+            115,  # Email
+            85,   # Visitor Type
+            100,  # Address
+            90,   # To Visit
+            75,   # Purpose
+            70,   # Visit Date
+            65,   # Entry Time
+            80,   # Expected Exit
+            65,   # Exit Time
+            80,   # Vehicle Number
+            60    # Status
+        ]
+
+        table = LongTable(
+            pdf_data,
+            colWidths=column_widths,
+            repeatRows=1,
+            hAlign='CENTER'
+        )
+
+        table.setStyle(TableStyle([
+
+            # Header
+            ('BACKGROUND', (0, 0), (-1, 0),
+             colors.HexColor('#2563EB')),
+
+            ('TEXTCOLOR', (0, 0), (-1, 0),
+             colors.white),
+
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+
+            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+
+            # Grid
+            ('GRID', (0, 0), (-1, -1),
+             0.5, colors.HexColor('#CBD5E1')),
+
+            # Padding
+            ('LEFTPADDING', (0, 0), (-1, -1), 5),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 5),
+            ('TOPPADDING', (0, 0), (-1, -1), 7),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 7),
+
+            # Alternate row colors
+            ('ROWBACKGROUNDS', (0, 1), (-1, -1), [
+                colors.white,
+                colors.HexColor('#F1F5F9')
+            ]),
+
+        ]))
+
+        # PDF title
+        title_style = ParagraphStyle(
+            'TitleStyle',
+            fontName='Helvetica-Bold',
+            fontSize=16,
+            leading=20,
+            alignment=TA_CENTER,
+            textColor=colors.HexColor('#1E293B')
+        )
+
+        story = [
+            Paragraph('VISITOR MANAGEMENT REPORT', title_style),
+            Spacer(1, 10 * mm),
+            table
+        ]
+
+        document.build(story)
+
+        response = HttpResponse(
+            output.getvalue(),
+            content_type='application/pdf'
+        )
+
+        response['Content-Disposition'] = (
+            'attachment; filename="visitor_report.pdf"'
+        )
+
+        return response
+
+    else:
+        return HttpResponse('Invalid export format', status=400)
+
+
+from datetime import date, datetime, timedelta
+
+
+@admin_required
+def report_view(request):
+
+    today = timezone.localdate()
+
+    # --------------------------------
+    # BASE VISITOR QUERYSET
+    # --------------------------------
+
+    visitors = Visitor.objects.select_related(
+        'visitor_type',
+        'employee',
+        'employee__department'
+    ).all()
+
+    # --------------------------------
+    # FILTER VALUES
+    # --------------------------------
+
+    from_date = request.GET.get('from_date', '')
+    to_date = request.GET.get('to_date', '')
+    visitor_type_id = request.GET.get('visitor_type', '')
+    department_id = request.GET.get('department', '')
+    status = request.GET.get('status', '')
+
+    # Date validation
+    try:
+        if from_date:
+            date.fromisoformat(from_date)
+            visitors = visitors.filter(visit_date__gte=from_date)
+    except ValueError:
+        from_date = ''
+
+    try:
+        if to_date:
+            date.fromisoformat(to_date)
+            visitors = visitors.filter(visit_date__lte=to_date)
+    except ValueError:
+        to_date = ''
+
+    # Visitor Type filter
+    if visitor_type_id:
+        visitors = visitors.filter(
+            visitor_type_id=visitor_type_id
+        )
+
+    # Department filter
+    if department_id:
+        visitors = visitors.filter(
+            employee__department_id=department_id
+        )
+
+    # Status filter
+    if status in ['Inside', 'Checked Out']:
+        visitors = visitors.filter(status=status)
+    else:
+        status = ''
+
+    visitors = visitors.order_by(
+        '-visit_date',
+        '-entry_time'
+    )
+
+    # --------------------------------
+    # STATISTICS
+    # --------------------------------
+
+    total_visitors = visitors.count()
+
+    checked_in = total_visitors
+
+    checked_out = visitors.filter(
+        status='Checked Out'
+    ).count()
+
+    currently_inside = visitors.filter(
+        status='Inside'
+    ).count()
+
+    # Average visit duration for checked-out visitors
+    durations = []
+
+    completed_visitors = visitors.filter(
+        status='Checked Out',
+        exit_time__isnull=False
+    )
+
+    for visitor in completed_visitors:
+
+        if visitor.entry_time and visitor.exit_time:
+
+            entry = datetime.combine(
+                visitor.visit_date,
+                visitor.entry_time
+            )
+
+            exit_time = datetime.combine(
+                visitor.visit_date,
+                visitor.exit_time
+            )
+
+            # Handle visits crossing midnight
+            if exit_time < entry:
+                exit_time += timedelta(days=1)
+
+            durations.append(
+                (exit_time - entry).total_seconds()
+            )
+
+    if durations:
+        average_seconds = sum(durations) / len(durations)
+        average_minutes = int(average_seconds // 60)
+
+        average_duration = (
+            f"{average_minutes // 60:02d}h "
+            f"{average_minutes % 60:02d}m"
+        )
+    else:
+        average_duration = "00h 00m"
+
+    # --------------------------------
+    # VISITOR TREND CHART
+    # --------------------------------
+
+    try:
+        days = int(request.GET.get('days', 7))
+    except (ValueError, TypeError):
+        days = 7
+
+    if days not in [7, 30]:
+        days = 7
+
+    trend_start = today - timedelta(days=days - 1)
+
+    trend_data = visitors.filter(
+        visit_date__range=[trend_start, today]
+    ).values('visit_date').annotate(
+        total=Count('id')
+    ).order_by('visit_date')
+
+    trend_map = {
+        item['visit_date']: item['total']
+        for item in trend_data
+    }
+
+    trend_labels = []
+    trend_counts = []
+
+    for i in range(days):
+        current_date = trend_start + timedelta(days=i)
+
+        trend_labels.append(
+            current_date.strftime('%d %b')
+        )
+
+        trend_counts.append(
+            trend_map.get(current_date, 0)
+        )
+
+    # --------------------------------
+    # VISITOR TYPE CHART
+    # --------------------------------
+
+    visitor_type_data = visitors.values(
+        'visitor_type__visitor_type_name'
+    ).annotate(
+        total=Count('id')
+    ).order_by('-total')
+
+    visitor_type_labels = [
+        item['visitor_type__visitor_type_name'] or 'Unknown'
+        for item in visitor_type_data
+    ]
+
+    visitor_type_counts = [
+        item['total']
+        for item in visitor_type_data
+    ]
+
+    # --------------------------------
+    # DEPARTMENT CHART
+    # --------------------------------
+
+    department_data = visitors.values(
+        'employee__department__department_name'
+    ).annotate(
+        total=Count('id')
+    ).order_by('-total')
+
+    department_labels = [
+        item['employee__department__department_name'] or 'Unassigned'
+        for item in department_data
+    ]
+
+    department_counts = [
+        item['total']
+        for item in department_data
+    ]
+
+    # --------------------------------
+    # GATEKEEPER ASSIGNMENT SUMMARY
+    # --------------------------------
+
+    gatekeeper_data = Gatekeeper.objects.values(
+        'assigned_gate'
+    ).annotate(
+        total=Count('id')
+    ).order_by('-total')
+
+    # --------------------------------
+    # FILTER DROPDOWNS
+    # --------------------------------
+
+    visitor_types = VisitorType.objects.filter(
+        status='Active'
+    ).order_by('visitor_type_name')
+
+    departments = Department.objects.filter(
+        status='Active'
+    ).order_by('department_name')
+
+    # --------------------------------
+    # CONTEXT
+    # --------------------------------
+
+    context = {
+        'visitors': visitors,
+
+        'total_visitors': total_visitors,
+        'checked_in': checked_in,
+        'checked_out': checked_out,
+        'currently_inside': currently_inside,
+        'average_duration': average_duration,
+
+        'trend_labels': json.dumps(trend_labels),
+        'trend_counts': json.dumps(trend_counts),
+
+        'visitor_type_labels': json.dumps(visitor_type_labels),
+        'visitor_type_counts': json.dumps(visitor_type_counts),
+
+        'department_labels': json.dumps(department_labels),
+        'department_counts': json.dumps(department_counts),
+
+        'gatekeeper_data': gatekeeper_data,
+
+        'visitor_types': visitor_types,
+        'departments': departments,
+
+        'from_date': from_date,
+        'to_date': to_date,
+        'selected_visitor_type': visitor_type_id,
+        'selected_department': department_id,
+        'selected_status': status,
+        'selected_days': days,
+    }
+
+    return render(request, 'reports.html', context)
+
+
+@module_permission_required('settings')
+def setting_view(request):
+
+    settings, created = SystemSettings.objects.get_or_create(pk=1)
+
+    if request.method == "POST":
+
+        # Company Profile
+        settings.company_name = request.POST.get("company_name", "").strip()
+        settings.company_email = request.POST.get("company_email", "").strip()
+        settings.contact_number = request.POST.get("contact_number", "").strip()
+        settings.website = request.POST.get("website", "").strip()
+        settings.company_address = request.POST.get("company_address", "").strip()
+
+        # General Settings
+        settings.timezone = request.POST.get("timezone", "Asia/Kolkata")
+        settings.date_format = request.POST.get("date_format", "DD-MM-YYYY")
+        settings.default_visitor_status = request.POST.get(
+            "default_visitor_status", "Inside"
+        )
+        settings.visitor_id_prefix = request.POST.get(
+            "visitor_id_prefix", "VIS-"
+        ).strip()
+
+        # Notification Settings
+        settings.notify_new_visitor = request.POST.get("notify_new_visitor") == "on"
+        settings.notify_checkin = request.POST.get("notify_checkin") == "on"
+        settings.notify_checkout = request.POST.get("notify_checkout") == "on"
+
+        # Security Preferences
+        settings.two_factor_auth = request.POST.get("two_factor_auth") == "on"
+        settings.auto_logout = request.POST.get("auto_logout") == "on"
+
+        settings.save()
+
+        messages.success(request, "Settings saved successfully!")
+
+        return redirect("setting_page")
+
+    return render(request, "settings.html", {
+        "settings": settings
+    })
+
+
+def gatekeeper_permissions_view(request):
+
+    gatekeepers = Gatekeeper.objects.all().order_by('name')
+
+    allowed_modules = [
+        'dashboard',
+        'departments',
+        'designations',
+        'employees',
+        'visitor_types',
+        'add_visitor',
+        'visitor_list',
+        'gatekeepers',
+        'reports',
+        'settings',
+    ]
+
+    allowed_widgets = [
+        'total_visitors',
+        'today_visitors',
+        'currently_inside',
+        'recent_visitors',
+    ]
+
+    selected_gatekeeper = None
+    selected_permissions = []
+    selected_widgets = []
+
+    if request.method == 'POST':
+
+        gatekeeper_id = request.POST.get('gatekeeper_id')
+
+        if not gatekeeper_id:
+            messages.error(request, 'Please select a Gatekeeper first.')
+            return redirect('gatekeeper_permissions')
+
+        selected_gatekeeper = get_object_or_404(
+            Gatekeeper,
+            id=gatekeeper_id
+        )
+
+        selected_permissions = [
+            item for item in request.POST.getlist('sidebar_permissions')
+            if item in allowed_modules
+        ]
+
+        selected_widgets = [
+            item for item in request.POST.getlist('widget_permissions')
+            if item in allowed_widgets
+        ]
+
+        GatekeeperPermission.objects.update_or_create(
+            gatekeeper_id=selected_gatekeeper.id,
+            defaults={
+                'sidebar_permissions': selected_permissions,
+                'widget_permissions': selected_widgets,
+            }
+        )
+
+        messages.success(
+            request,
+            f'Permissions saved for {selected_gatekeeper.name}!'
+        )
+
+        return redirect(
+            f'{request.path}?gatekeeper={selected_gatekeeper.id}'
+        )
+    gatekeeper_id = request.GET.get('gatekeeper')
+
+    if gatekeeper_id:
+        selected_gatekeeper = get_object_or_404(
+            Gatekeeper,
+            id=gatekeeper_id
+        )
+
+        permission = GatekeeperPermission.objects.filter(
+            gatekeeper=selected_gatekeeper
+        ).first()
+
+        if permission:
+            selected_permissions = permission.sidebar_permissions
+            selected_widgets = permission.widget_permissions
+
+    context = {
+        'gatekeepers': gatekeepers,
+        'selected_gatekeeper': selected_gatekeeper,
+        'selected_permissions': selected_permissions,
+        'selected_widgets': selected_widgets,
+    }
+
+    return render(
+        request,
+        'gatekeeper_permissions.html',
+        context
+    )
+
+def export_gatekeepers(request, file_format):
+
+    gatekeepers = Gatekeeper.objects.all().order_by('name')
+
+    headers = [
+        'Gatekeeper ID',
+        'Gatekeeper Name',
+        'Mobile',
+        'Email',
+        'Gender',
+        'Assigned Gate',
+        'Shift',
+        'Joining Date',
+        'Status',
+        'Address'
+    ]
+
+    rows = []
+
+    for gatekeeper in gatekeepers:
+
+        rows.append([
+            gatekeeper.employee_id,
+            gatekeeper.name,
+            gatekeeper.mobile,
+            gatekeeper.email or '--',
+            gatekeeper.gender,
+            gatekeeper.assigned_gate,
+            gatekeeper.shift,
+            gatekeeper.joining_date.strftime('%d-%m-%Y'),
+            gatekeeper.status,
+            gatekeeper.address or '--'
+        ])
+
+    # ================= CSV EXPORT =================
+
+    if file_format == 'csv':
+
+        response = HttpResponse(
+            content_type='text/csv; charset=utf-8'
+        )
+
+        response['Content-Disposition'] = (
+            'attachment; filename="gatekeeper_report.csv"'
+        )
+
+        response.write('\ufeff')
+
+        writer = csv.writer(response)
+        writer.writerow(headers)
+        writer.writerows(rows)
+
+        return response
+
+    # ================= EXCEL EXPORT =================
+
+    elif file_format == 'excel':
+
+        workbook = Workbook()
+        sheet = workbook.active
+        sheet.title = 'Gatekeeper Report'
+
+        sheet.append(headers)
+
+        for row in rows:
+            sheet.append(row)
+
+        # Header styling
+        for cell in sheet[1]:
+            cell.font = Font(bold=True, color='FFFFFF')
+            cell.fill = PatternFill(
+                start_color='2563EB',
+                end_color='2563EB',
+                fill_type='solid'
+            )
+            cell.alignment = Alignment(horizontal='center')
+
+        # Column widths
+        widths = [18, 25, 16, 28, 12, 18, 15, 18, 15, 30]
+
+        for index, width in enumerate(widths, start=1):
+            sheet.column_dimensions[
+                sheet.cell(row=1, column=index).column_letter
+            ].width = width
+
+        output = BytesIO()
+        workbook.save(output)
+        output.seek(0)
+
+        response = HttpResponse(
+            output.getvalue(),
+            content_type=(
+                'application/vnd.openxmlformats-officedocument.'
+                'spreadsheetml.sheet'
+            )
+        )
+
+        response['Content-Disposition'] = (
+            'attachment; filename="gatekeeper_report.xlsx"'
+        )
+
+        return response
+
+    # ================= PDF EXPORT =================
+
+    elif file_format == 'pdf':
+
+        output = BytesIO()
+
+        document = SimpleDocTemplate(
+            output,
+            pagesize=landscape(A4),
+            rightMargin=20,
+            leftMargin=20,
+            topMargin=30,
+            bottomMargin=30
+        )
+
+        data = [headers] + rows
+
+        table = Table(
+            data,
+            repeatRows=1,
+            colWidths=[
+                65, 85, 65, 100, 45,
+                65, 55, 65, 50, 100
+            ]
+        )
+
+        table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0),
+             colors.HexColor('#2563EB')),
+
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+
+            ('FONTSIZE', (0, 0), (-1, -1), 7),
+
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+
+            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+
+            ('PADDING', (0, 0), (-1, -1), 5),
+
+            ('ROWBACKGROUNDS', (0, 1), (-1, -1), [
+                colors.white,
+                colors.HexColor('#F1F5F9')
+            ]),
+        ]))
+
+        document.build([table])
+
+        response = HttpResponse(
+            output.getvalue(),
+            content_type='application/pdf'
+        )
+
+        response['Content-Disposition'] = (
+            'attachment; filename="gatekeeper_report.pdf"'
+        )
+
+        return response
+
+    return HttpResponse('Invalid export format', status=400)
+
+
+from django.views.decorators.http import require_POST
+from .models import AdminProfile, AdminNotification
+
+
+@admin_required
+def admin_profile_view(request):
+
+    profile, created = AdminProfile.objects.get_or_create(pk=1)
+
+    if request.method == "POST":
+
+        name = request.POST.get("name", "").strip()
+        email = request.POST.get("email", "").strip()
+        mobile = request.POST.get("mobile", "").strip()
+
+        if not name or not email:
+            messages.error(request, "Name and email are required.")
+            return redirect("admin_profile")
+
+        profile.name = name
+        profile.email = email
+        profile.mobile = mobile
+
+        
+        # Upload new photo
+        if request.FILES.get("photo"):
+            profile.photo = request.FILES["photo"]
+
+        # Remove existing photo
+        elif request.POST.get("remove_photo") == "1":
+            if profile.photo:
+                profile.photo.delete(save=False)
+
+            profile.photo = None
+
+        profile.save()
+
+
+        messages.success(request, "Admin profile updated successfully.")
+        return redirect("admin_profile")
+
+    return render(request, "admin_profile.html", {
+        "profile": profile
+    })
+
+
+@admin_required
+@require_POST
+def mark_all_notifications_read(request):
+
+    AdminNotification.objects.filter(
+        is_read=False
+    ).update(is_read=True)
+
+    messages.success(request, "All notifications marked as read.")
+
+    return redirect(
+        request.POST.get("next")
+        if request.POST.get("next", "").startswith("/")
+        and not request.POST.get("next", "").startswith("//")
+        else "dashboard_page"
+    )
+
+
+
+
+
+
+@login_required(login_url='login_page')
+def support_view(request):
+
+    # Admin and active Gatekeeper can access support
+    is_admin = request.session.get('superadmin_logged_in', False)
+
+    if not is_admin:
+        try:
+            gatekeeper = request.user.gatekeeper_profile
+
+            if gatekeeper.status != 'Active':
+                logout(request)
+                messages.error(request, "Your account is inactive.")
+                return redirect('login_page')
+
+        except Gatekeeper.DoesNotExist:
+            return redirect('login_page')
+
+    profile = AdminProfile.objects.filter(pk=1).first()
+
+    if request.method == "POST":
+
+        email = request.POST.get('email', '').strip()
+        subject = request.POST.get('subject', '').strip()
+        message = request.POST.get('message', '').strip()
+
+        if not email or not subject or not message:
+            messages.error(request, "Please fill all fields.")
+
+        else:
+            SupportTicket.objects.create(
+                email=email,
+                subject=subject,
+                message=message
+            )
+
+            messages.success(
+                request,
+                "Your support request has been submitted successfully!"
+            )
+
+            return redirect('support_page')
+
+    context = {
+        'profile': profile
+    }
+
+    return render(request, 'support.html', context)
+
+
+

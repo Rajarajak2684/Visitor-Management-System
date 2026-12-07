@@ -1,0 +1,135 @@
+
+{% extends 'base.html' %}
+
+{% block content %}
+
+<div class="container-fluid py-4">
+
+    <!-- Page Heading -->
+    <div class="mb-4">
+        <h3 class="fw-bold">Help & Support</h3>
+        <p class="text-muted">
+            Need assistance? Submit your issue and our support team will help you.
+        </p>
+    </div>
+
+    <div class="row g-4">
+
+        <!-- Support Information -->
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-body p-4">
+
+                    <h5 class="fw-bold mb-4">How can we help you?</h5>
+
+                    <div class="d-flex align-items-center mb-4">
+                        <i class="fas fa-envelope text-info fs-4 me-3"></i>
+                        <div>
+                            <h6 class="mb-1">Email Support</h6>
+                            <small class="text-muted">
+                                Get help through email
+                            </small>
+                        </div>
+                    </div>
+
+                    <div class="d-flex align-items-center mb-4">
+                        <i class="fas fa-headset text-success fs-4 me-3"></i>
+                        <div>
+                            <h6 class="mb-1">Technical Support</h6>
+                            <small class="text-muted">
+                                Get assistance with technical issues
+                            </small>
+                        </div>
+                    </div>
+
+                    <div class="d-flex align-items-center mb-4">
+                        <i class="fas fa-book-open text-warning fs-4 me-3"></i>
+                        <div>
+                            <h6 class="mb-1">Help Documentation</h6>
+                            <small class="text-muted">
+                                Learn how to use VisitorDesk
+                            </small>
+                        </div>
+                    </div>
+
+                    <hr>
+
+                    <div class="bg-light rounded-3 p-3">
+                        <h6 class="fw-bold">Need urgent help?</h6>
+                        <p class="text-muted small mb-0">
+                            Submit a support request with a clear description
+                            of your problem.
+                        </p>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- Support Form -->
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-body p-4">
+
+                    <h5 class="fw-bold mb-1">Submit a Support Request</h5>
+                    <p class="text-muted small mb-4">
+                        Fill in the details below to create a support ticket.
+                    </p>
+
+                    {% if messages %}
+                        {% for message in messages %}
+                            <div class="alert alert-{{ message.tags }}">
+                                {{ message }}
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+
+                    <form method="POST">
+                        {% csrf_token %}
+
+                        <input type="email"
+       name="email"
+       class="form-control"
+       value="{{ profile.email|default:'' }}"
+       placeholder="Enter your email address"
+       required>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">
+                                Subject
+                            </label>
+                            <input type="text"
+                                   name="subject"
+                                   class="form-control"
+                                   placeholder="Enter issue subject"
+                                   maxlength="200"
+                                   required>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold">
+                                Describe Your Issue
+                            </label>
+                            <textarea name="message"
+                                      class="form-control"
+                                      rows="6"
+                                      placeholder="Explain your problem in detail..."
+                                      required></textarea>
+                        </div>
+
+                        <button type="submit" class="btn btn-info text-white px-4">
+                            <i class="fas fa-paper-plane me-2"></i>
+                            Submit Request
+                        </button>
+
+                    </form>
+
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,315 @@
+
+{% extends 'base.html' %}
+
+{% block title %}Settings{% endblock %}
+{% block page_heading %}Settings{% endblock %}
+{% block breadcrumb %}Settings{% endblock %}
+
+{% block content %}
+{% include "msg.html" %}
+<div class="settings-page">
+    <form method="POST">
+    {% csrf_token %}
+    <!-- Header -->
+    <div class="settings-header">
+        <div>
+            <h4>System Settings</h4>
+            <p>Manage your organization, dashboard access and preferences</p>
+        </div>
+        <button type="submit" class="btn btn-primary">
+            <i class="fa-solid fa-floppy-disk"></i> Save Settings
+        </button>
+    </div>
+
+    <!-- Settings Navigation -->
+    <div class="settings-layout">
+
+        <div class="settings-sidebar">
+            <a href="#companySettings" class="settings-nav active">
+                <i class="fa-solid fa-building"></i>
+                Company Profile
+            </a>
+
+            <a href="#generalSettings" class="settings-nav">
+                <i class="fa-solid fa-sliders"></i>
+                General Settings
+            </a>
+
+            
+
+            <a href="#notificationSettings" class="settings-nav">
+                <i class="fa-solid fa-bell"></i>
+                Notifications
+            </a>
+
+            
+        </div>
+
+        <div class="settings-main">
+
+            <!-- Company Profile -->
+            <section class="settings-card" id="companySettings">
+
+                <div class="settings-section-heading">
+                    <div class="settings-heading-icon">
+                        <i class="fa-solid fa-building"></i>
+                    </div>
+                    <div>
+                        <h5>Company Profile</h5>
+                        <p>Manage your organization information</p>
+                    </div>
+                </div>
+
+                <div class="row g-3">
+
+                    
+                <!-- Company Name -->
+                <input type="text"
+                    name="company_name"
+                    class="form-control"
+                    value="{{ settings.company_name }}"
+                    required>
+
+                <!-- Company Email -->
+                <input type="email"
+                    name="company_email"
+                    class="form-control"
+                    value="{{ settings.company_email }}"
+                    required>
+
+                <!-- Contact Number -->
+                <input type="text"
+                    name="contact_number"
+                    class="form-control"
+                    value="{{ settings.contact_number }}">
+
+                <!-- Website -->
+                <input type="url"
+                    name="website"
+                    class="form-control"
+                    value="{{ settings.website }}"
+                    placeholder="https://example.com">
+
+                <!-- Company Address -->
+                <textarea name="company_address"
+                        class="form-control"
+                        rows="3">{{ settings.company_address }}</textarea>
+
+                </div>
+            </section>
+
+
+            <!-- General Settings -->
+            <section class="settings-card" id="generalSettings">
+
+                <div class="settings-section-heading">
+                    <div class="settings-heading-icon">
+                        <i class="fa-solid fa-sliders"></i>
+                    </div>
+                    <div>
+                        <h5>General Settings</h5>
+                        <p>Configure system preferences</p>
+                    </div>
+                </div>
+
+                <div class="row g-3">
+
+                    
+                    <!-- Timezone -->
+                    <select name="timezone" class="form-select">
+                        <option value="Asia/Kolkata" {% if settings.timezone == "Asia/Kolkata" %}selected{% endif %}>Asia/Kolkata (IST)</option>
+                        <option value="UTC" {% if settings.timezone == "UTC" %}selected{% endif %}>UTC</option>
+                    </select>
+
+                    <!-- Date Format -->
+                    <select name="date_format" class="form-select">
+                        <option value="DD-MM-YYYY" {% if settings.date_format == "DD-MM-YYYY" %}selected{% endif %}>DD-MM-YYYY</option>
+                        <option value="MM-DD-YYYY" {% if settings.date_format == "MM-DD-YYYY" %}selected{% endif %}>MM-DD-YYYY</option>
+                        <option value="YYYY-MM-DD" {% if settings.date_format == "YYYY-MM-DD" %}selected{% endif %}>YYYY-MM-DD</option>
+                    </select>
+
+                    <select name="default_visitor_status" class="form-select">
+                    <option value="Inside"
+                        {% if settings.default_visitor_status == "Inside" %}selected{% endif %}>
+                        Inside
+                    </option>
+
+                        <option value="Checked Out"
+                            {% if settings.default_visitor_status == "Checked Out" %}selected{% endif %}>
+                            Checked Out
+                        </option>
+                    </select>
+
+                    <!-- Visitor ID Prefix -->
+                    <input type="text"
+                        name="visitor_id_prefix"
+                        class="form-control"
+                        value="{{ settings.visitor_id_prefix }}">
+
+                </div>
+            </section>
+
+
+
+
+
+            <!-- Notifications -->
+            <section class="settings-card" id="notificationSettings">
+
+                <div class="settings-section-heading">
+                    <div class="settings-heading-icon">
+                        <i class="fa-solid fa-bell"></i>
+                    </div>
+                    <div>
+                        <h5>Notification Settings</h5>
+                        <p>Manage system notifications</p>
+                    </div>
+                </div>
+
+                                
+                
+                <div class="settings-toggle-row">
+                    <div>
+                        <strong>New Visitor Registration</strong>
+                        <p>Get notified when a new visitor is registered</p>
+                    </div>
+                    <input type="checkbox"
+                        name="notify_new_visitor"
+                        class="form-check-input"
+                        {% if settings.notify_new_visitor %}checked{% endif %}>
+                </div>
+
+                <div class="settings-toggle-row">
+                    <div>
+                        <strong>Visitor Check-in</strong>
+                        <p>Receive notification when a visitor checks in</p>
+                    </div>
+                    <input type="checkbox"
+                        name="notify_checkin"
+                        class="form-check-input"
+                        {% if settings.notify_checkin %}checked{% endif %}>
+                </div>
+
+                <div class="settings-toggle-row">
+                    <div>
+                        <strong>Visitor Check-out</strong>
+                        <p>Receive notification when a visitor checks out</p>
+                    </div>
+                    <input type="checkbox"
+                        name="notify_checkout"
+                        class="form-check-input"
+                        {% if settings.notify_checkout %}checked{% endif %}>
+                </div>
+
+            </section>
+
+
+          
+            <div class="settings-bottom-action">
+                <button class="btn btn-light" type="button" onclick="location.reload()">
+                    Cancel
+                </button>
+                <button class="btn btn-primary" type="submit">
+                    <i class="fa-solid fa-floppy-disk"></i>
+                    Save All Settings
+                </button>
+            </div>
+            </form>
+
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+
+{% block extra_js %}
+<script>
+
+// Select All / Clear All
+function selectAll(className, checked) {
+
+    document.querySelectorAll("." + className).forEach(item => {
+        item.checked = checked;
+    });
+
+    updatePermissionSummary();
+}
+
+
+// Update permission summary
+function updatePermissionSummary() {
+
+    const sidebar = document.querySelectorAll(
+        ".sidebarPermission:checked"
+    ).length;
+
+    const widgets = document.querySelectorAll(
+        ".widgetPermission:checked"
+    ).length;
+
+    const total = sidebar + widgets;
+
+    const summary = document.getElementById("permissionSummary");
+    const count = document.getElementById("permissionCount");
+
+    if (summary) {
+        summary.innerText =
+            sidebar + " sidebar modules and " +
+            widgets + " dashboard widgets selected";
+    }
+
+    if (count) {
+        count.innerText = total + " Selected";
+    }
+}
+
+
+// Listen for checkbox changes
+document.querySelectorAll(
+    ".sidebarPermission, .widgetPermission"
+).forEach(item => {
+
+    item.addEventListener("change", updatePermissionSummary);
+
+});
+
+updatePermissionSummary();
+
+
+// Listen to checkbox changes
+document.querySelectorAll(".sidebarPermission, .widgetPermission").forEach(item => {
+    item.addEventListener("change", updatePermissionSummary);
+});
+
+
+// Save Settings - UI Preview Only
+function saveSettings() {
+
+    const sidebarPermissions = [...document.querySelectorAll(".sidebarPermission:checked")]
+        .map(item => item.value);
+
+    const widgetPermissions = [...document.querySelectorAll(".widgetPermission:checked")]
+        .map(item => item.value);
+
+    console.log("Sidebar Permissions:", sidebarPermissions);
+    console.log("Widget Permissions:", widgetPermissions);
+
+    
+}
+
+
+// Sidebar section active state
+document.querySelectorAll(".settings-nav").forEach(link => {
+    link.addEventListener("click", function() {
+        document.querySelectorAll(".settings-nav").forEach(item => {
+            item.classList.remove("active");
+        });
+        this.classList.add("active");
+    });
+});
+
+updatePermissionSummary();
+
+</script>
+{% endblock %}

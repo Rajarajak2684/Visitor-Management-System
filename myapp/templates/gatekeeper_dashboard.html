@@ -1,0 +1,475 @@
+
+{% extends 'base.html' %}
+
+{% block title %}Gatekeeper Dashboard{% endblock %}
+{% block page_heading %}Dashboard{% endblock %}
+{% block breadcrumb %}Gatekeeper Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+    .gk-welcome {
+        background: linear-gradient(120deg, #123e55, #168b9d);
+        color: white;
+        padding: 30px;
+        border-radius: 18px;
+        margin-bottom: 25px;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .gk-welcome h2 {
+        font-weight: 700;
+        margin-bottom: 8px;
+    }
+
+    .gk-welcome p {
+        margin: 0;
+        opacity: .85;
+    }
+
+    .gk-welcome-icon {
+        position: absolute;
+        right: 35px;
+        top: 20px;
+        font-size: 100px;
+        opacity: .12;
+    }
+
+    .gk-stat-card {
+        background: #fff;
+        border-radius: 15px;
+        padding: 22px;
+        border: 1px solid #e9eef3;
+        height: 100%;
+        box-shadow: 0 4px 15px rgba(0,0,0,.035);
+        transition: .25s;
+    }
+
+    .gk-stat-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 8px 22px rgba(0,0,0,.08);
+    }
+
+    .gk-stat-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 13px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        margin-bottom: 17px;
+    }
+
+    .gk-stat-card h3 {
+        font-weight: 700;
+        color: #183b50;
+        margin-bottom: 5px;
+    }
+
+    .gk-stat-card p {
+        color: #82909d;
+        margin: 0;
+        font-size: 14px;
+    }
+
+    .gk-profile-card {
+        background: white;
+        border: 1px solid #e9eef3;
+        border-radius: 17px;
+        padding: 25px;
+        box-shadow: 0 4px 15px rgba(0,0,0,.035);
+        height: 100%;
+    }
+
+    .gk-profile-header {
+        display: flex;
+        align-items: center;
+        gap: 17px;
+        padding-bottom: 22px;
+        border-bottom: 1px solid #edf0f3;
+    }
+
+    .gk-avatar {
+        width: 70px;
+        height: 70px;
+        border-radius: 18px;
+        object-fit: cover;
+        background: #e5f4f6;
+    }
+
+    .gk-avatar-placeholder {
+        width: 70px;
+        height: 70px;
+        border-radius: 18px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #e5f4f6;
+        color: #168b9d;
+        font-size: 27px;
+    }
+
+    .gk-profile-header h5 {
+        font-weight: 700;
+        color: #193d53;
+        margin-bottom: 5px;
+    }
+
+    .gk-profile-header p {
+        color: #8795a1;
+        margin: 0;
+        font-size: 13px;
+    }
+
+    .gk-info-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 15px 0;
+        border-bottom: 1px solid #f0f2f5;
+    }
+
+    .gk-info-row:last-child {
+        border-bottom: 0;
+    }
+
+    .gk-info-label {
+        color: #82909d;
+        font-size: 14px;
+    }
+
+    .gk-info-value {
+        color: #233f52;
+        font-weight: 600;
+        font-size: 14px;
+        text-align: right;
+    }
+
+    .gk-status {
+        background: #e6f7ed;
+        color: #198754;
+        padding: 6px 13px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    .gk-section-title {
+        font-weight: 700;
+        color: #193d53;
+        margin-bottom: 18px;
+    }
+
+    .gk-quick-card {
+        background: white;
+        border: 1px solid #e9eef3;
+        border-radius: 15px;
+        padding: 20px;
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        text-decoration: none;
+        color: inherit;
+        height: 100%;
+        transition: .25s;
+    }
+
+    .gk-quick-card:hover {
+        border-color: #168b9d;
+        transform: translateY(-3px);
+        color: #168b9d;
+    }
+
+    .gk-quick-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        background: #e8f5f7;
+        color: #168b9d;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 19px;
+        flex-shrink: 0;
+    }
+
+    @media(max-width: 576px) {
+        .gk-welcome {
+            padding: 23px;
+        }
+
+        .gk-welcome-icon {
+            font-size: 65px;
+            right: 15px;
+            top: 35px;
+        }
+
+        .gk-info-row {
+            align-items: flex-start;
+        }
+    }
+</style>
+{% endblock %}
+
+{% include "msg.html" %}
+{% block content %}
+
+<div class="container-fluid">
+
+    <!-- Welcome Banner -->
+    <div class="gk-welcome">
+
+        <div class="position-relative" style="z-index:1;">
+            <span class="badge bg-light text-dark mb-3">
+                <i class="fa-solid fa-shield-halved me-1"></i>
+                Gatekeeper Portal
+            </span>
+
+            <h2>Welcome back, {{ gatekeeper.name }}!</h2>
+
+            <p>Manage visitor entry and exit activities from your dashboard.</p>
+        </div>
+
+        <i class="fa-solid fa-building-shield gk-welcome-icon"></i>
+
+    </div>
+
+
+    <!-- Overview Cards -->
+    
+        <!-- Overview Statistics -->
+        <div class="row g-3 mb-4">
+
+            <div class="col-xl-3 col-md-6">
+                <div class="gk-stat-card">
+                    <div class="gk-stat-icon" style="background:#e8f5f7;color:#168b9d;">
+                        <i class="fa-solid fa-users"></i>
+                    </div>
+                    <h3>{{ total_visitors }}</h3>
+                    <p>Total Visitors</p>
+                </div>
+            </div>
+
+            <div class="col-xl-3 col-md-6">
+                <div class="gk-stat-card">
+                    <div class="gk-stat-icon" style="background:#eaf2ff;color:#3975d7;">
+                        <i class="fa-solid fa-calendar-day"></i>
+                    </div>
+                    <h3>{{ today_visitors }}</h3>
+                    <p>Today's Visitors</p>
+                </div>
+            </div>
+
+            <div class="col-xl-3 col-md-6">
+                <div class="gk-stat-card">
+                    <div class="gk-stat-icon" style="background:#e6f7ed;color:#198754;">
+                        <i class="fa-solid fa-person-circle-check"></i>
+                    </div>
+                    <h3>{{ currently_inside }}</h3>
+                    <p>Currently Inside</p>
+                </div>
+            </div>
+
+            <div class="col-xl-3 col-md-6">
+                <div class="gk-stat-card">
+                    <div class="gk-stat-icon" style="background:#fff4e5;color:#e99a24;">
+                        <i class="fa-solid fa-person-walking-arrow-right"></i>
+                    </div>
+                    <h3>{{ checked_out }}</h3>
+                    <p>Checked Out</p>
+                </div>
+            </div>
+
+        </div>
+
+
+
+    <!-- Profile and Information -->
+    <div class="row g-4 mb-4">
+
+        <div class="col-lg-7">
+
+            <div class="gk-profile-card">
+
+                <h5 class="gk-section-title">
+                    <i class="fa-solid fa-user-circle me-2"></i>
+                    My Profile
+                </h5>
+
+                <div class="gk-profile-header">
+
+                    {% if gatekeeper.photo %}
+                        <img src="{{ gatekeeper.photo.url }}"
+                             class="gk-avatar"
+                             alt="Gatekeeper Photo">
+                    {% else %}
+                        <div class="gk-avatar-placeholder">
+                            <i class="fa-solid fa-user"></i>
+                        </div>
+                    {% endif %}
+
+                    <div>
+                        <h5>{{ gatekeeper.name }}</h5>
+                        <p>Gatekeeper ID: {{ gatekeeper.employee_id }}</p>
+                        <span class="gk-status">
+                            {{ gatekeeper.status|default:"Active" }}
+                        </span>
+                    </div>
+
+                </div>
+
+                <div class="gk-info-row">
+                    <span class="gk-info-label">Email Address</span>
+                    <span class="gk-info-value">
+                        {{ gatekeeper.email|default:"Not Available" }}
+                    </span>
+                </div>
+
+                <div class="gk-info-row">
+                    <span class="gk-info-label">Mobile Number</span>
+                    <span class="gk-info-value">
+                        {{ gatekeeper.mobile|default:"Not Available" }}
+                    </span>
+                </div>
+
+                <div class="gk-info-row">
+                    <span class="gk-info-label">Assigned Gate</span>
+                    <span class="gk-info-value">
+                        {{ gatekeeper.assigned_gate|default:"Not Assigned" }}
+                    </span>
+                </div>
+
+                <div class="gk-info-row">
+                    <span class="gk-info-label">Working Shift</span>
+                    <span class="gk-info-value">
+                        {{ gatekeeper.shift|default:"Not Assigned" }}
+                    </span>
+                </div>
+
+                <div class="gk-info-row">
+                    <span class="gk-info-label">Joining Date</span>
+                    <span class="gk-info-value">
+                        {{ gatekeeper.joining_date|date:"d M Y"|default:"Not Available" }}
+                    </span>
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- Quick Actions -->
+        <div class="col-lg-5">
+
+            <h5 class="gk-section-title">Quick Access</h5>
+
+            <div class="d-flex flex-column gap-3">
+
+                <a href="{% url 'add_visitor' %}" class="gk-quick-card">
+                    <div class="gk-quick-icon">
+                        <i class="fa-solid fa-user-plus"></i>
+                    </div>
+                    <div>
+                        <strong>Register New Visitor</strong>
+                        <p class="text-muted small mb-0">
+                            Add a new visitor entry
+                        </p>
+                    </div>
+                    <i class="fa-solid fa-chevron-right ms-auto"></i>
+                </a>
+
+                <a href="{% url 'visitor_list' %}" class="gk-quick-card">
+                    <div class="gk-quick-icon">
+                        <i class="fa-solid fa-users"></i>
+                    </div>
+                    <div>
+                        <strong>Visitor List</strong>
+                        <p class="text-muted small mb-0">
+                            View visitor records
+                        </p>
+                    </div>
+                    <i class="fa-solid fa-chevron-right ms-auto"></i>
+                </a>
+
+                <a href="{% url 'support_page' %}" class="gk-quick-card">
+                    <div class="gk-quick-icon">
+                        <i class="fa-solid fa-headset"></i>
+                    </div>
+                    <div>
+                        <strong>Contact Support</strong>
+                        <p class="text-muted small mb-0">
+                            Get help and assistance
+                        </p>
+                    </div>
+                    <i class="fa-solid fa-chevron-right ms-auto"></i>
+                </a>
+
+            </div>
+
+        </div>
+
+
+<div class="gk-profile-card mb-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h5 class="gk-section-title mb-1">Recent Visitors</h5>
+            <p class="text-muted small mb-0">
+                Latest visitor registration records
+            </p>
+        </div>
+
+        <a href="{% url 'visitor_list' %}"
+           class="btn btn-sm btn-outline-info">
+            View All
+        </a>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>Visitor ID</th>
+                    <th>Visitor Name</th>
+                    <th>Visitor Type</th>
+                    <th>Entry Time</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for visitor in recent_visitors %}
+                <tr>
+                    <td>{{ visitor.visitor_id }}</td>
+                    <td>{{ visitor.visitor_name }}</td>
+                    <td>{{ visitor.visitor_type }}</td>
+                    <td>{{ visitor.entry_time|time:"h:i A" }}</td>
+                    <td>
+                        {% if visitor.status == "Inside" %}
+                            <span class="badge bg-success">Inside</span>
+                        {% else %}
+                            <span class="badge bg-secondary">Checked Out</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="text-center text-muted py-4">
+                        No visitor records available.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+
+    </div>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,1092 @@
+
+{% extends 'base.html' %}
+
+{% block title %}Employee Management{% endblock %}
+{% block page_heading %}Employees{% endblock %}
+{% block breadcrumb %}Master Management / Employees{% endblock %}
+{% include "msg.html" %}
+{% block content %}
+
+<!-- Page Header -->
+{% include "msg.html" %}
+<div class="employee-page-header">
+
+    <div>
+        <h4>Employee Management</h4>
+        <p>Manage your organization's employee records.</p>
+    </div>
+
+    <button class="btn btn-primary"
+            data-bs-toggle="modal"
+            data-bs-target="#addEmployeeModal">
+        <i class="fa-solid fa-plus me-2"></i>
+        Add Employee
+    </button>
+
+</div>
+
+
+<!-- Statistics Cards -->
+<div class="row g-3 mb-4">
+
+    <div class="col-xl-4 col-md-4 col-12">
+        <div class="employee-stat-card">
+            <div class="employee-stat-icon blue">
+                <i class="fa-solid fa-users"></i>
+            </div>
+            <div>
+                <p>Total Employees</p>
+                <h4>{{ total_employees }}</h4>
+                <small>All registered employees</small>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4 col-md-4 col-12">
+        <div class="employee-stat-card">
+            <div class="employee-stat-icon green">
+                <i class="fa-solid fa-user-check"></i>
+            </div>
+            <div>
+                <p>Active Employees</p>
+                <h4>{{ active_employees }}</h4>
+                <small>Currently working</small>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4 col-md-4 col-12">
+        <div class="employee-stat-card">
+            <div class="employee-stat-icon orange">
+                <i class="fa-solid fa-user-xmark"></i>
+            </div>
+            <div>
+                <p>Inactive Employees</p>
+                <h4>{{ inactive_employees }}</h4>
+                <small>Currently inactive</small>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+
+<!-- Employee List -->
+<div class="employee-list-card">
+
+    <div class="employee-list-heading">
+        <div>
+            <h5>All Employees</h5>
+            <p>View and manage employee information</p>
+        </div>
+
+       <div class="dropdown">
+
+    <button class="btn btn-outline-secondary dropdown-toggle"
+            type="button"
+            data-bs-toggle="dropdown" style="background-color:#27e427;color:blue;">
+
+        <i class="fa-solid fa-download me-2" style="color:blue;"></i>
+        Export
+
+    </button>
+
+    <ul class="dropdown-menu dropdown-menu-end">
+
+        <li>
+            <a class="dropdown-item"
+               href="{% url 'export_employees' 'excel' %}">
+                <i class="fa-solid fa-file-excel text-success me-2"></i>
+                Export as Excel
+            </a>
+        </li>
+
+        <li>
+            <a class="dropdown-item"
+               href="{% url 'export_employees' 'csv' %}">
+                <i class="fa-solid fa-file-csv text-primary me-2"></i>
+                Export as CSV
+            </a>
+        </li>
+
+        <li>
+            <a class="dropdown-item"
+               href="{% url 'export_employees' 'pdf' %}">
+                <i class="fa-solid fa-file-pdf text-danger me-2"></i>
+                Export as PDF
+            </a>
+        </li>
+
+    </ul>
+
+</div>
+    </div>
+
+
+    <!-- Search and Filters -->
+    <div class="employee-filters">
+
+        <div class="employee-search">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text"
+                   id="employeeSearch"
+                   placeholder="Search name, ID or email...">
+        </div>
+
+        <select class="form-select" id="departmentFilter">
+            <option value="">All Departments</option>
+            <option value="hr">HR</option>
+            <option value="it">IT</option>
+            <option value="finance">Finance</option>
+            <option value="sales">Sales</option>
+            <option value="administration">Administration</option>
+        </select>
+
+        <select class="form-select" id="employeeStatusFilter">
+            <option value="">All Status</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+        </select>
+
+    </div>
+
+
+    <!-- Employee Table -->
+    <div class="table-responsive">
+
+        <table class="table employee-table align-middle">
+
+            <table class="table employee-table align-middle">
+
+    <thead>
+        <tr>
+            <th>Employee ID</th>
+            <th>Employee Name</th>
+            <th>Designation</th>
+            <th>Department</th>
+            <th>Status</th>
+            <th>Action</th>
+        </tr>
+    </thead>
+
+    <tbody id="employeeTableBody">
+
+        {% for employee in employees %}
+
+        <tr data-department="{{ employee.department.id }}"
+            data-status="{{ employee.status|lower }}">
+
+            <!-- EMPLOYEE ID -->
+            <td>{{ employee.employee_id }}</td>
+
+            <!-- EMPLOYEE NAME -->
+            <td>
+                <strong>{{ employee.employee_name }}</strong>
+            </td>
+
+            <!-- DESIGNATION -->
+            <td>{{ employee.designation.designation_name }}</td>
+
+            <!-- DEPARTMENT -->
+            <td>{{ employee.department.department_name }}</td>
+
+            <!-- STATUS -->
+            <td>
+                <span class="employee-status {{ employee.status|lower }}">
+                    {{ employee.status }}
+                </span>
+            </td>
+
+            <!-- ACTION -->
+            <td>
+
+                <!-- VIEW BUTTON -->
+                <button type="button"
+                        class="employee-action-btn"
+                        title="View"
+                        data-bs-toggle="modal"
+                        data-bs-target="#viewEmployeeModal"
+
+                        onclick="viewEmployee(this)"
+
+                        data-name="{{ employee.employee_name }}"
+                        data-id="{{ employee.employee_id }}"
+                        data-email="{{ employee.email }}"
+                        data-mobile="{{ employee.mobile }}"
+                        data-department="{{ employee.department.department_name }}"
+                        data-designation="{{ employee.designation.designation_name }}"
+                        data-joining="{{ employee.joining_date|date:'d M Y' }}"
+                        data-status="{{ employee.status }}"
+                        data-address="{{ employee.address|default:'' }}"
+                        data-photo="{% if employee.photo %}{{ employee.photo.url }}{% endif %}">
+
+                    <i class="fa-solid fa-eye"></i>
+                </button>
+
+
+                <!-- EDIT BUTTON -->
+                <button type="button"
+                        class="employee-action-btn"
+                        title="Edit"
+                        data-bs-toggle="modal"
+                        data-bs-target="#editEmployeeModal"
+
+                        onclick="editEmployee(this)"
+
+                        data-pk="{{ employee.id }}"
+                        data-name="{{ employee.employee_name }}"
+                        data-id="{{ employee.employee_id }}"
+                        data-email="{{ employee.email }}"
+                        data-mobile="{{ employee.mobile }}"
+                        data-department="{{ employee.department.id }}"
+                        data-designation="{{ employee.designation.id }}"
+                        data-joining="{{ employee.joining_date|date:'Y-m-d' }}"
+                        data-status="{{ employee.status }}"
+                        data-address="{{ employee.address|default:'' }}">
+
+                    <i class="fa-solid fa-pen"></i>
+                </button>
+
+
+                <!-- DELETE BUTTON -->
+                <form method="POST"
+                      action="{% url 'employee_list' %}"
+                      style="display:inline;"
+                      onsubmit="return confirm('Are you sure you want to delete this employee?');">
+
+                    {% csrf_token %}
+
+                    <input type="hidden" name="action" value="delete">
+
+                    <input type="hidden"
+                           name="employee_pk"
+                           value="{{ employee.id }}">
+
+                    <button type="submit"
+                            class="employee-action-btn delete"
+                            title="Delete">
+
+                        <i class="fa-solid fa-trash"></i>
+
+                    </button>
+
+                </form>
+
+            </td>
+
+        </tr>
+
+        {% empty %}
+
+        <tr>
+            <td colspan="6" class="text-center py-4">
+                No employees registered yet.
+            </td>
+        </tr>
+
+        {% endfor %}
+
+    </tbody>
+
+</table>
+
+        </table>
+
+        <div id="noEmployees" class="no-employees" hidden>
+            <i class="fa-solid fa-users"></i>
+            <p>No employees found.</p>
+        </div>
+
+    </div>
+
+
+    <!-- Pagination UI -->
+    <div class="employee-pagination">
+
+        <span>Showing {{ employees|length }} employees</span>
+
+        <div>
+            <button disabled>Previous</button>
+            <button class="current-page">1</button>
+            <button>2</button>
+            <button>3</button>
+            <button>Next</button>
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- Add Employee Modal -->
+<div class="modal fade" id="addEmployeeModal" tabindex="-1">
+
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+
+        <div class="modal-content">
+
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title">Add New Employee</h5>
+                    <small class="text-muted">
+                        Enter employee information
+                    </small>
+                </div>
+
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="modal"></button>
+            </div>
+
+
+            <div class="modal-body">
+
+                <form id="addEmployeeForm"method="POST"action="{% url 'employee_list' %}"enctype="multipart/form-data">
+
+                {% csrf_token %}
+
+                <input type="hidden" name="action" value="add">
+
+                    <div class="row g-3">
+
+                        <div class="col-md-6">
+                            <label class="form-label">Employee Name *</label>
+                            <input type="text" class="form-control" name="employee_name"
+                                   placeholder="Enter employee name" required>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Employee ID *</label>
+                            <input type="text" class="form-control" name="employee_id"
+                                   placeholder="EMP-005" required>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Email Address *</label>
+                            <input type="email" class="form-control" name="email"
+                                   placeholder="employee@gmail.com" required>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Mobile Number *</label>
+                            <input type="tel" class="form-control" name="mobile"
+                                   placeholder="10 digit mobile number"
+                                   pattern="[0-9]{10}"
+                                   maxlength="10" required>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Department *</label>
+                            <select class="form-select"
+                                    name="department"
+                                    id="addEmployeeDepartment"
+                                    required>
+
+                                <option value="">Select Department</option>
+
+                                {% for department in departments %}
+                                    <option value="{{ department.id }}">
+                                        {{ department.department_name }}
+                                    </option>
+                                {% endfor %}
+
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Designation *</label>
+                            <select class="form-select"
+                                    name="designation"
+                                    id="addEmployeeDesignation"
+                                    required>
+
+                                <option value="">Select Designation</option>
+
+                                {% for designation in designations %}
+                                    <option value="{{ designation.id }}">
+                                        {{ designation.designation_name }}
+                                    </option>
+                                {% endfor %}
+
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Joining Date *</label>
+                            <input type="date" class="form-control" name="joining_date" required>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Employee Status</label>
+                            <select class="form-select" name="status">
+                                <option>Active</option>
+                                <option>Inactive</option>
+                            </select>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label">Address</label>
+                            <textarea class="form-control" name="address"
+                                      rows="2"
+                                      placeholder="Enter employee address"></textarea>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label">Employee Photo</label>
+                            <input type="file" name="photo" id="addEmployeePhoto"
+                                class="form-control" accept="image/*">
+                        </div>
+
+                    </div>
+
+                </form>
+
+            </div>
+
+
+            <div class="modal-footer">
+                <button type="button"
+                        class="btn btn-light border"
+                        data-bs-dismiss="modal">
+                    Cancel
+                </button>
+
+                <button type="submit"
+                        form="addEmployeeForm"
+                        class="btn btn-primary">
+                    <i class="fa-solid fa-user-plus me-2"></i>
+                    Save Employee
+                </button>
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- VIEW EMPLOYEE MODAL -->
+<div class="modal fade" id="viewEmployeeModal" tabindex="-1">
+
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+
+        <div class="modal-content employee-view-modal">
+
+            <!-- HEADER -->
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title">Employee Details</h5>
+                    <small class="text-muted">Complete employee information</small>
+                </div>
+
+                <button type="button" class="btn-close"
+                        data-bs-dismiss="modal"></button>
+            </div>
+
+            <!-- BODY -->
+            <div class="modal-body p-4">
+
+                <!-- PROFILE SECTION -->
+                <div class="employee-profile">
+
+                    <img id="viewEmployeePhoto"
+                         src=""
+                         alt="Employee Photo"
+                         class="employee-view-photo">
+
+                    <div id="viewEmployeeInitial"
+                         class="employee-view-initial">
+                        E
+                    </div>
+
+                    <h5 id="viewEmployeeName"></h5>
+
+                    <span id="viewEmployeeStatus"
+                          class="badge rounded-pill">
+                    </span>
+
+                    <p id="viewEmployeeProfileId"
+                       class="text-muted small mt-2 mb-0"></p>
+
+                </div>
+
+                <hr class="my-4">
+
+                <!-- BASIC INFORMATION -->
+                <div class="employee-info-section">
+
+                    <h6>
+                        <i class="fa-solid fa-user me-2"></i>
+                        Basic Information
+                    </h6>
+
+                    <div class="row g-4 mt-1">
+
+                        <div class="col-md-6">
+                            <label>Employee ID</label>
+                            <p id="viewEmployeeId"></p>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label>Email Address</label>
+                            <p id="viewEmployeeEmail"></p>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label>Mobile Number</label>
+                            <p id="viewEmployeeMobile"></p>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label>Joining Date</label>
+                            <p id="viewEmployeeJoining"></p>
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <hr class="my-4">
+
+                <!-- WORK INFORMATION -->
+                <div class="employee-info-section">
+
+                    <h6>
+                        <i class="fa-solid fa-briefcase me-2"></i>
+                        Work Information
+                    </h6>
+
+                    <div class="row g-4 mt-1">
+
+                        <div class="col-md-6">
+                            <label>Department</label>
+                            <p id="viewEmployeeDepartment"></p>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label>Designation</label>
+                            <p id="viewEmployeeDesignation"></p>
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <hr class="my-4">
+
+                <!-- ADDRESS -->
+                <div class="employee-info-section">
+
+                    <h6>
+                        <i class="fa-solid fa-location-dot me-2"></i>
+                        Address Information
+                    </h6>
+
+                    <p id="viewEmployeeAddress" class="mt-3 mb-0"></p>
+
+                </div>
+
+            </div>
+
+            <!-- FOOTER -->
+            <div class="modal-footer">
+                <button type="button"
+                        class="btn btn-secondary"
+                        data-bs-dismiss="modal">
+                    Close
+                </button>
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<!-- EDIT EMPLOYEE MODAL -->
+<div class="modal fade" id="editEmployeeModal" tabindex="-1">
+
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+
+        <div class="modal-content employee-view-modal">
+
+            <!-- HEADER -->
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title">Edit Employee</h5>
+                    <small class="text-muted">Update employee information</small>
+                </div>
+
+                <button type="button" class="btn-close"
+                        data-bs-dismiss="modal"></button>
+            </div>
+
+            <!-- BODY -->
+            <div class="modal-body p-4">
+
+                <form id="editEmployeeForm"
+                      method="POST"
+                      action="{% url 'employee_list' %}"
+                      enctype="multipart/form-data">
+
+                    {% csrf_token %}
+
+                    <input type="hidden" name="action" value="edit">
+                    <input type="hidden" name="employee_pk" id="editEmployeePk">
+
+                    <div class="row g-3">
+
+                        <!-- Employee Name -->
+                        <div class="col-md-6">
+                            <label class="form-label">Employee Name *</label>
+                            <input type="text"
+                                   class="form-control"
+                                   name="employee_name"
+                                   id="editEmployeeName"
+                                   required>
+                        </div>
+
+                        <!-- Employee ID -->
+                        <div class="col-md-6">
+                            <label class="form-label">Employee ID *</label>
+                            <input type="text"
+                                   class="form-control"
+                                   name="employee_id"
+                                   id="editEmployeeId"
+                                   required>
+                        </div>
+
+                        <!-- Email -->
+                        <div class="col-md-6">
+                            <label class="form-label">Email Address *</label>
+                            <input type="email"
+                                   class="form-control"
+                                   name="email"
+                                   id="editEmployeeEmail"
+                                   required>
+                        </div>
+
+                        <!-- Mobile -->
+                        <div class="col-md-6">
+                            <label class="form-label">Mobile Number *</label>
+                            <input type="tel"
+                                   class="form-control"
+                                   name="mobile"
+                                   id="editEmployeeMobile"
+                                   pattern="[0-9]{10}"
+                                   maxlength="10"
+                                   required>
+                        </div>
+
+                        <!-- Department -->
+                        <div class="col-md-6">
+                            <label class="form-label">Department *</label>
+
+                            <select class="form-select"
+                                    name="department"
+                                    id="editEmployeeDepartment"
+                                    required>
+
+                                <option value="">Select Department</option>
+
+                                {% for department in departments %}
+                                    <option value="{{ department.id }}">
+                                        {{ department.department_name }}
+                                    </option>
+                                {% endfor %}
+
+                            </select>
+                        </div>
+
+                        <!-- Designation -->
+                        <div class="col-md-6">
+                            <label class="form-label">Designation *</label>
+
+                            <select class="form-select"
+                                    name="designation"
+                                    id="editEmployeeDesignation"
+                                    required>
+
+                                <option value="">Select Designation</option>
+
+                            </select>
+                        </div>
+
+                        <!-- Joining Date -->
+                        <div class="col-md-6">
+                            <label class="form-label">Joining Date *</label>
+
+                            <input type="date"
+                                   class="form-control"
+                                   name="joining_date"
+                                   id="editEmployeeJoining"
+                                   required>
+                        </div>
+
+                        <!-- Status -->
+                        <div class="col-md-6">
+                            <label class="form-label">Employee Status</label>
+
+                            <select class="form-select"
+                                    name="status"
+                                    id="editEmployeeStatus">
+
+                                <option value="Active">Active</option>
+                                <option value="Inactive">Inactive</option>
+
+                            </select>
+                        </div>
+
+                        <!-- Address -->
+                        <div class="col-12">
+                            <label class="form-label">Address</label>
+
+                            <textarea class="form-control"
+                                      name="address"
+                                      id="editEmployeeAddress"
+                                      rows="3"
+                                      placeholder="Enter employee address"></textarea>
+                        </div>
+
+                        <!-- Photo -->
+                        <div class="col-12">
+
+                            <label class="form-label">Employee Photo</label>
+
+                            <input type="file"
+                                   class="form-control"
+                                   name="photo"
+                                   id="editEmployeePhoto"
+                                   accept="image/*">
+
+                            <small class="text-muted">
+                                Leave empty to keep the existing photo.
+                            </small>
+
+                        </div>
+
+                    </div>
+
+                </form>
+
+            </div>
+
+            <!-- FOOTER -->
+            <div class="modal-footer">
+
+                <button type="button"
+                        class="btn btn-light border"
+                        data-bs-dismiss="modal">
+                    Cancel
+                </button>
+
+                <button type="submit"
+                        form="editEmployeeForm"
+                        class="btn btn-primary">
+
+                    <i class="fa-solid fa-floppy-disk me-2"></i>
+                    Update Employee
+
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}
+
+
+{% block extra_js %}
+
+<script>
+
+const employeeSearch = document.getElementById('employeeSearch');
+const departmentFilter = document.getElementById('departmentFilter');
+const employeeStatusFilter = document.getElementById('employeeStatusFilter');
+
+function filterEmployees() {
+
+    const search = employeeSearch.value.toLowerCase();
+    const department = departmentFilter.value;
+    const status = employeeStatusFilter.value;
+
+    const rows = document.querySelectorAll(
+        '#employeeTableBody tr'
+    );
+
+    let visibleCount = 0;
+
+    rows.forEach(row => {
+
+        const text = row.innerText.toLowerCase();
+
+        const dept = row.dataset.department;
+        const empStatus = row.dataset.status;
+
+        const searchMatch = text.includes(search);
+        const deptMatch = !department || dept === department;
+        const statusMatch = !status || empStatus === status;
+
+        const visible = searchMatch && deptMatch && statusMatch;
+
+        row.style.display = visible ? '' : 'none';
+
+        if (visible) visibleCount++;
+
+    });
+
+    document.getElementById('noEmployees').hidden =
+        visibleCount !== 0;
+
+}
+
+employeeSearch.addEventListener('input', filterEmployees);
+departmentFilter.addEventListener('change', filterEmployees);
+employeeStatusFilter.addEventListener('change', filterEmployees);
+
+
+
+
+function loadDesignations(departmentId, designationSelect) {
+
+    designationSelect.innerHTML =
+        '<option value="">Loading...</option>';
+
+    if (!departmentId) {
+        designationSelect.innerHTML =
+            '<option value="">Select Designation</option>';
+        return;
+    }
+
+    fetch("{% url 'get_designations' %}?department_id=" + encodeURIComponent(departmentId))
+
+        .then(response => {
+
+            if (!response.ok) {
+                throw new Error('Server response error: ' + response.status);
+            }
+
+            return response.json();
+        })
+
+        .then(data => {
+
+            designationSelect.innerHTML =
+                '<option value="">Select Designation</option>';
+
+            if (data.length === 0) {
+
+                designationSelect.innerHTML =
+                    '<option value="">No designation available</option>';
+
+                return;
+            }
+
+            data.forEach(item => {
+
+                const option = document.createElement('option');
+
+                option.value = item.id;
+                option.textContent = item.designation_name;
+
+                designationSelect.appendChild(option);
+
+            });
+
+        })
+
+        .catch(error => {
+
+            console.error('Designation Error:', error);
+
+            designationSelect.innerHTML =
+                '<option value="">Unable to load designations</option>';
+
+        });
+}
+
+
+// Department change event
+document.getElementById('addEmployeeDepartment')
+    .addEventListener('change', function() {
+
+        loadDesignations(
+            this.value,
+            document.getElementById('addEmployeeDesignation')
+        );
+
+    });
+
+function viewEmployee(button) {
+
+    const data = button.dataset;
+
+    // Employee Name
+    document.getElementById('viewEmployeeName').textContent =
+        data.name || 'N/A';
+
+    document.getElementById('viewEmployeeProfileId').textContent =
+        data.id || '';
+
+
+    // Employee Details
+    document.getElementById('viewEmployeeId').textContent =
+        data.id || 'N/A';
+
+    document.getElementById('viewEmployeeEmail').textContent =
+        data.email || 'N/A';
+
+    document.getElementById('viewEmployeeMobile').textContent =
+        data.mobile || 'N/A';
+
+    document.getElementById('viewEmployeeJoining').textContent =
+        data.joining || 'N/A';
+
+    document.getElementById('viewEmployeeDepartment').textContent =
+        data.department || 'N/A';
+
+    document.getElementById('viewEmployeeDesignation').textContent =
+        data.designation || 'N/A';
+
+    document.getElementById('viewEmployeeAddress').textContent =
+        data.address || 'Not provided';
+
+
+    // Employee Status
+    const status = document.getElementById('viewEmployeeStatus');
+
+    status.textContent = data.status || 'N/A';
+
+    status.className = data.status === 'Active'
+        ? 'badge rounded-pill bg-success-subtle text-success px-3 py-2'
+        : 'badge rounded-pill bg-danger-subtle text-danger px-3 py-2';
+
+
+    // Employee Photo
+    const photo = document.getElementById('viewEmployeePhoto');
+    const initial = document.getElementById('viewEmployeeInitial');
+
+    initial.textContent = data.name
+        ? data.name.charAt(0).toUpperCase()
+        : 'E';
+
+    photo.style.display = 'none';
+    initial.style.display = 'flex';
+
+    if (data.photo) {
+
+        photo.onload = function () {
+            photo.style.display = 'block';
+            initial.style.display = 'none';
+        };
+
+        photo.onerror = function () {
+            photo.style.display = 'none';
+            initial.style.display = 'flex';
+        };
+
+        photo.src = data.photo;
+    }
+
+}
+
+function editEmployee(button) {
+
+    const data = button.dataset;
+
+    // Employee Primary Key
+    document.getElementById('editEmployeePk').value =
+        data.pk;
+
+    // Basic Details
+    document.getElementById('editEmployeeName').value =
+        data.name || '';
+
+    document.getElementById('editEmployeeId').value =
+        data.id || '';
+
+    document.getElementById('editEmployeeEmail').value =
+        data.email || '';
+
+    document.getElementById('editEmployeeMobile').value =
+        data.mobile || '';
+
+    // Joining Date
+    document.getElementById('editEmployeeJoining').value =
+        data.joining || '';
+
+    // Status
+    document.getElementById('editEmployeeStatus').value =
+        data.status || 'Active';
+
+    // Address
+    document.getElementById('editEmployeeAddress').value =
+        data.address || '';
+
+    // Reset Photo Input
+    document.getElementById('editEmployeePhoto').value = '';
+
+    // Department and Designation
+    const departmentSelect =
+        document.getElementById('editEmployeeDepartment');
+
+    const designationSelect =
+        document.getElementById('editEmployeeDesignation');
+
+    departmentSelect.value = data.department || '';
+
+    // Load department-wise designations
+    loadDesignations(data.department, designationSelect);
+
+    // Select existing designation after loading
+    fetch("{% url 'get_designations' %}?department_id=" +
+        encodeURIComponent(data.department))
+
+        .then(response => response.json())
+
+        .then(designations => {
+
+            designationSelect.innerHTML =
+                '<option value="">Select Designation</option>';
+
+            designations.forEach(item => {
+
+                const option = document.createElement('option');
+
+                option.value = item.id;
+                option.textContent = item.designation_name;
+
+                designationSelect.appendChild(option);
+
+            });
+
+            designationSelect.value = data.designation || '';
+
+        })
+
+        .catch(error => {
+            console.error('Error loading designations:', error);
+        });
+
+}
+
+document.getElementById('editEmployeeDepartment')
+    .addEventListener('change', function () {
+
+        loadDesignations(
+            this.value,
+            document.getElementById('editEmployeeDesignation')
+        );
+
+    });
+
+
+
+</script>
+
+{% endblock %}

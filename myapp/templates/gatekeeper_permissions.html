@@ -1,0 +1,291 @@
+
+{% extends 'base.html' %}
+
+{% block title %}Gatekeeper Permissions{% endblock %}
+{% block page_heading %}Gatekeeper Permissions{% endblock %}
+{% block breadcrumb %}Gatekeeper Permissions{% endblock %}
+{% block content %}
+{% include "msg.html" %}
+
+
+<div class="container-fluid py-3">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h4 class="fw-bold mb-1">Gatekeeper Access Management</h4>
+            <p class="text-muted mb-0">
+                Manage sidebar modules and dashboard widgets
+            </p>
+        </div>
+        <a href="{% url 'gatekeepers_page' %}" class="btn btn-outline-secondary">
+            <i class="fa-solid fa-arrow-left me-1"></i> Back
+        </a>
+    </div>
+
+    
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <form method="GET">
+                <label class="form-label fw-semibold">Select Gatekeeper</label>
+                <select name="gatekeeper"
+                        class="form-select"
+                        onchange="this.form.submit()">
+                    <option value="">Choose Gatekeeper</option>
+                    {% for gatekeeper in gatekeepers %}
+                    <option value="{{ gatekeeper.id }}"
+                        {% if selected_gatekeeper.id == gatekeeper.id %}selected{% endif %}>
+                        {{ gatekeeper.name }} ({{ gatekeeper.employee_id }})
+                    </option>
+                    {% endfor %}
+                </select>
+            </form>
+        </div>
+    </div>
+
+    {% if selected_gatekeeper %}
+
+    <form method="POST">
+        {% csrf_token %}
+        <input type="hidden" name="gatekeeper_id"
+               value="{{ selected_gatekeeper.id }}">
+
+        <!-- Sidebar permissions -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white py-3 d-flex justify-content-between">
+                <div>
+                    <h5 class="mb-1 fw-bold">Sidebar Menu Permissions</h5>
+                    <small class="text-muted">
+                        Select which sidebar options this Gatekeeper can access.
+                    </small>
+                </div>
+                <div>
+                    <button type="button" class="btn btn-sm btn-outline-primary"
+                            onclick="selectGroup('sidebarPermission', true)">
+                        Select All
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary"
+                            onclick="selectGroup('sidebarPermission', false)">
+                        Clear All
+                    </button>
+                </div>
+            </div>
+
+            <div class="card-body">
+
+                <h6 class="fw-bold text-primary mb-3">
+                    <i class="fa-solid fa-gauge me-2"></i>Dashboard
+                </h6>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6 col-lg-4">
+                        <label class="border rounded p-3 w-100">
+                            <input type="checkbox" class="form-check-input sidebarPermission"
+                                   name="sidebar_permissions" value="dashboard"
+                                   {% if 'dashboard' in selected_permissions %}checked{% endif %}>
+                            <span class="ms-2 fw-semibold">Dashboard</span>
+                        </label>
+                    </div>
+                </div>
+
+                <hr>
+
+                <h6 class="fw-bold text-primary mb-3">
+                    <i class="fa-solid fa-layer-group me-2"></i>Master Management
+                </h6>
+                <div class="row g-3 mb-4">
+
+                    {% for item in "departments,designations,employees,visitor_types"|cut:" "|slice:":"|default:"" %}
+                    {% endfor %}
+
+                    <div class="col-md-6 col-lg-4">
+                        <label class="border rounded p-3 w-100">
+                            <input type="checkbox" class="form-check-input sidebarPermission"
+                                   name="sidebar_permissions" value="departments"
+                                   {% if 'departments' in selected_permissions %}checked{% endif %}>
+                            <span class="ms-2 fw-semibold">Departments</span>
+                        </label>
+                    </div>
+
+                    <div class="col-md-6 col-lg-4">
+                        <label class="border rounded p-3 w-100">
+                            <input type="checkbox" class="form-check-input sidebarPermission"
+                                   name="sidebar_permissions" value="designations"
+                                   {% if 'designations' in selected_permissions %}checked{% endif %}>
+                            <span class="ms-2 fw-semibold">Designations</span>
+                        </label>
+                    </div>
+
+                    <div class="col-md-6 col-lg-4">
+                        <label class="border rounded p-3 w-100">
+                            <input type="checkbox" class="form-check-input sidebarPermission"
+                                   name="sidebar_permissions" value="employees"
+                                   {% if 'employees' in selected_permissions %}checked{% endif %}>
+                            <span class="ms-2 fw-semibold">Employees</span>
+                        </label>
+                    </div>
+
+                    <div class="col-md-6 col-lg-4">
+                        <label class="border rounded p-3 w-100">
+                            <input type="checkbox" class="form-check-input sidebarPermission"
+                                   name="sidebar_permissions" value="visitor_types"
+                                   {% if 'visitor_types' in selected_permissions %}checked{% endif %}>
+                            <span class="ms-2 fw-semibold">Visitor Types</span>
+                        </label>
+                    </div>
+                </div>
+
+                <hr>
+
+                <h6 class="fw-bold text-primary mb-3">
+                    <i class="fa-solid fa-users me-2"></i>Visitor Management
+                </h6>
+                <div class="row g-3 mb-4">
+
+                    <div class="col-md-6 col-lg-4">
+                        <label class="border rounded p-3 w-100">
+                            <input type="checkbox" class="form-check-input sidebarPermission"
+                                   name="sidebar_permissions" value="add_visitor"
+                                   {% if 'add_visitor' in selected_permissions %}checked{% endif %}>
+                            <span class="ms-2 fw-semibold">Add Visitor</span>
+                        </label>
+                    </div>
+
+                    <div class="col-md-6 col-lg-4">
+                        <label class="border rounded p-3 w-100">
+                            <input type="checkbox" class="form-check-input sidebarPermission"
+                                   name="sidebar_permissions" value="visitor_list"
+                                   {% if 'visitor_list' in selected_permissions %}checked{% endif %}>
+                            <span class="ms-2 fw-semibold">Visitor List</span>
+                        </label>
+                    </div>
+                </div>
+
+                <hr>
+
+                <h6 class="fw-bold text-primary mb-3">
+                    <i class="fa-solid fa-building-shield me-2"></i>Other Modules
+                </h6>
+                <div class="row g-3">
+
+                    <div class="col-md-6 col-lg-4">
+                        <label class="border rounded p-3 w-100">
+                            <input type="checkbox" class="form-check-input sidebarPermission"
+                                   name="sidebar_permissions" value="gatekeepers"
+                                   {% if 'gatekeepers' in selected_permissions %}checked{% endif %}>
+                            <span class="ms-2 fw-semibold">Gatekeepers</span>
+                        </label>
+                    </div>
+
+                    <div class="col-md-6 col-lg-4">
+                        <label class="border rounded p-3 w-100">
+                            <input type="checkbox" class="form-check-input sidebarPermission"
+                                   name="sidebar_permissions" value="reports"
+                                   {% if 'reports' in selected_permissions %}checked{% endif %}>
+                            <span class="ms-2 fw-semibold">Reports</span>
+                        </label>
+                    </div>
+
+                    <div class="col-md-6 col-lg-4">
+                        <label class="border rounded p-3 w-100">
+                            <input type="checkbox" class="form-check-input sidebarPermission"
+                                   name="sidebar_permissions" value="settings"
+                                   {% if 'settings' in selected_permissions %}checked{% endif %}>
+                            <span class="ms-2 fw-semibold">Settings</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dashboard widgets -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white py-3 d-flex justify-content-between">
+                <div>
+                    <h5 class="fw-bold mb-1">Dashboard Widgets</h5>
+                    <small class="text-muted">Choose dashboard information to display.</small>
+                </div>
+                <div>
+                    <button type="button" class="btn btn-sm btn-outline-primary"
+                            onclick="selectGroup('widgetPermission', true)">
+                        Select All
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary"
+                            onclick="selectGroup('widgetPermission', false)">
+                        Clear All
+                    </button>
+                </div>
+            </div>
+
+            <div class="card-body">
+                <div class="row g-3">
+
+                    <div class="col-md-6 col-lg-3">
+                        <label class="border rounded p-3 w-100">
+                            <input type="checkbox" class="form-check-input widgetPermission"
+                                   name="widget_permissions" value="total_visitors"
+                                   {% if 'total_visitors' in selected_widgets %}checked{% endif %}>
+                            <span class="ms-2 fw-semibold">Total Visitors</span>
+                        </label>
+                    </div>
+
+                    <div class="col-md-6 col-lg-3">
+                        <label class="border rounded p-3 w-100">
+                            <input type="checkbox" class="form-check-input widgetPermission"
+                                   name="widget_permissions" value="today_visitors"
+                                   {% if 'today_visitors' in selected_widgets %}checked{% endif %}>
+                            <span class="ms-2 fw-semibold">Today's Visitors</span>
+                        </label>
+                    </div>
+
+                    <div class="col-md-6 col-lg-3">
+                        <label class="border rounded p-3 w-100">
+                            <input type="checkbox" class="form-check-input widgetPermission"
+                                   name="widget_permissions" value="currently_inside"
+                                   {% if 'currently_inside' in selected_widgets %}checked{% endif %}>
+                            <span class="ms-2 fw-semibold">Currently Inside</span>
+                        </label>
+                    </div>
+
+                    <div class="col-md-6 col-lg-3">
+                        <label class="border rounded p-3 w-100">
+                            <input type="checkbox" class="form-check-input widgetPermission"
+                                   name="widget_permissions" value="recent_visitors"
+                                   {% if 'recent_visitors' in selected_widgets %}checked{% endif %}>
+                            <span class="ms-2 fw-semibold">Recent Visitors</span>
+                        </label>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mb-4">
+            <a href="{% url 'gatekeeper_permissions' %}"
+               class="btn btn-light">Cancel</a>
+            <button type="submit" class="btn btn-primary px-4">
+                <i class="fa-solid fa-floppy-disk me-2"></i>
+                Save Permissions
+            </button>
+        </div>
+
+    </form>
+
+    {% else %}
+        {% comment %} <div class="alert alert-info">
+            Please select a Gatekeeper to manage permissions.
+        </div> {% endcomment %}
+    {% endif %}
+
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function selectGroup(className, checked) {
+    document.querySelectorAll('.' + className).forEach(function(item) {
+        item.checked = checked;
+    });
+}
+</script>
+{% endblock %}
