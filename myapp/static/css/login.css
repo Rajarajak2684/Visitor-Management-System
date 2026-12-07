@@ -184,3 +184,26 @@ body {
         padding: 28px 21px;
     }
 }
+
+body.login-page {
+    min-height: 100vh;
+    background:
+        radial-gradient(
+            circle at 15% 20%,
+            rgba(59, 130, 246, 0.16),
+            transparent 35%
+        ),
+        radial-gradient(
+            circle at 85% 80%,
+            rgba(20, 184, 166, 0.18),
+            transparent 35%
+        ),
+        linear-gradient(
+            135deg,
+            #d3e0f3 0%,
+            #a6dff7 50%,
+            #75f7e5 100%
+        );
+
+    background-attachment: fixed;
+}
