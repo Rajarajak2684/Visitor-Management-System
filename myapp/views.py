@@ -17,6 +17,7 @@ from openpyxl.styles import Font, PatternFill, Alignment
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A3, landscape
+from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.enums import TA_CENTER, TA_LEFT
