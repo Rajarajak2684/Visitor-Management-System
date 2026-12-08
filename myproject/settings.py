@@ -130,6 +130,8 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 
 # Email Configuration
+
+# Email Configuration
 import os
 
 MAILERS = {
@@ -138,7 +140,8 @@ MAILERS = {
         "OPTIONS": {
             "host": "smtp.gmail.com",
             "port": 465,
-            "use_tls": True,
+            "use_ssl": True,
+            "use_tls": False,
             "username": os.environ.get("EMAIL_HOST_USER"),
             "password": os.environ.get("EMAIL_HOST_PASSWORD"),
         },

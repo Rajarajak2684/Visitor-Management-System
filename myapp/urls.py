@@ -1,5 +1,5 @@
 from django.urls import path
-from django.contrib.auth import views as auth_views
+
 from .views import *
 urlpatterns=[
     path('',admin_dashboard_view,name='dashboard_page'),
@@ -30,53 +30,15 @@ urlpatterns=[
     path('pending-visitor-approvals/',pending_visitor_approvals,name='pending_visitor_approvals'),
     path('approve-visitor/<int:visitor_id>/',approve_visitor,name='approve_visitor'),
     path('reject-visitor/<int:visitor_id>/',reject_visitor,name='reject_visitor'),
-        # Forgot Password
-    path(
-        'forgot-password/',
-        auth_views.PasswordResetView.as_view(
-            template_name='registration/password_reset_form.html',
-            email_template_name='registration/password_reset_email.html',
-            subject_template_name='registration/password_reset_subject.txt',
-            success_url='/password-reset/done/'
-        ),
-        name='password_reset'
-    ),
-
-    # Email Sent Confirmation
-    path(
-        'password-reset/done/',
-        auth_views.PasswordResetDoneView.as_view(
-            template_name='registration/password_reset_done.html'
-        ),
-        name='password_reset_done'
-    ),
-
-    # Set New Password
-    path(
-        'reset/<uidb64>/<token>/',
-        auth_views.PasswordResetConfirmView.as_view(
-            template_name='registration/password_reset_confirm.html',
-            success_url='/reset/done/'
-        ),
-        name='password_reset_confirm'
-    ),
-
-    # Password Reset Complete
-    path(
-        'reset/done/',
-        auth_views.PasswordResetCompleteView.as_view(
-            template_name='registration/password_reset_complete.html'
-        ),
-        name='password_reset_complete'
-    ),
-    
-    path(
+    # Custom Forgot Password
+path(
     'forgot-password/',
     forgot_password_view,
     name='forgot_password'
 ),
 
-    path(
+# Custom Reset Password
+path(
     'reset-password/<uidb64>/<token>/',
     reset_password_view,
     name='reset_password'

@@ -10,6 +10,13 @@ from django.contrib.auth import logout
 from reportlab.platypus import Table, TableStyle
 from reportlab.lib.styles import getSampleStyleSheet
 
+from django.conf import settings
+from django.core.mail import send_mail
+from django.urls import reverse
+from django.utils.http import urlsafe_base64_encode
+from django.utils.encoding import force_bytes
+from django.contrib.auth.tokens import default_token_generator
+
 import csv
 from io import BytesIO
 from xml.sax.saxutils import escape
@@ -2851,7 +2858,7 @@ VisitorDesk Team
             send_mail(
                 subject,
                 message,
-                None,
+                settings.DEFAULT_FROM_EMAIL,
                 [user.email],
                 fail_silently=False
             )
