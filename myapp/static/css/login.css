@@ -7,10 +7,18 @@
 
 body {
     min-height: 100vh;
+    margin: 0;
     font-family: 'Segoe UI', sans-serif;
-    background: linear-gradient(135deg, #e9f1ff, #f5f7fb, #e7f7f5);
-}
 
+     background:
+        linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.35)),
+        url("/static/images/image.png");
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+    
+}
 .login-wrapper {
     min-height: 100vh;
     display: flex;

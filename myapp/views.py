@@ -61,7 +61,7 @@ def admin_required(view_func):
         if request.session.get('superadmin_logged_in'):
             return view_func(request, *args, **kwargs)
 
-        messages.error(request, "Please login as Admin first.")
+       
         return redirect('login_page')
 
     return wrapper
