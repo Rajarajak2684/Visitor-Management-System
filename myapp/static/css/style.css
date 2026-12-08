@@ -4074,3 +4074,296 @@ body {
         padding: 12px;
     }
 }
+
+
+/* =================================
+   VISITOR OVERVIEW - FINAL UI FIX
+================================= */
+
+.visitor-overview-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 20px;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.visitor-overview-grid .dashboard-stat-card {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    width: 100%;
+    min-width: 0;
+    min-height: 180px;
+    padding: 22px;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+.visitor-overview-grid .dashboard-stat-icon {
+    flex: 0 0 58px;
+    width: 58px;
+    height: 58px;
+}
+
+.visitor-overview-grid .dashboard-stat-info {
+    flex: 1 1 0;
+    min-width: 0;
+    width: 100%;
+}
+
+.visitor-overview-grid .dashboard-stat-info > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+}
+
+.visitor-overview-grid .visitor-title {
+    flex: 1 1 100px;
+    min-width: 0;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: break-word;
+}
+
+.visitor-overview-grid .visitor-filter {
+    flex: 0 0 90px;
+    width: 90px;
+    min-width: 0;
+    height: 34px;
+    padding: 4px 22px 4px 9px;
+    border: 1px solid #dce4ed;
+    border-radius: 7px;
+    background-color: #f8fafc;
+    color: #34445a;
+    font-size: 13px;
+    cursor: pointer;
+    box-shadow: none;
+}
+
+.visitor-overview-grid .visitor-filter:focus {
+    border-color: #3982df;
+    box-shadow: 0 0 0 3px rgba(57, 130, 223, 0.12);
+}
+
+.visitor-overview-grid .visitor-count {
+    margin: 12px 0 8px;
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: #20364c;
+}
+
+.visitor-overview-grid .dashboard-stat-info small {
+    font-size: 12px;
+    color: #8291a5;
+}
+
+/* Tablet */
+@media (max-width: 1100px) {
+    .visitor-overview-grid {
+        gap: 14px;
+    }
+
+    .visitor-overview-grid .dashboard-stat-card {
+        padding: 16px;
+        gap: 10px;
+    }
+
+    .visitor-overview-grid .dashboard-stat-icon {
+        flex-basis: 48px;
+        width: 48px;
+        height: 48px;
+    }
+}
+
+/* Mobile */
+@media (max-width: 768px) {
+    .visitor-overview-grid {
+        grid-template-columns: 1fr !important;
+    }
+
+    .visitor-overview-grid .dashboard-stat-card {
+        min-height: 140px;
+        padding: 20px;
+    }
+}
+
+
+.visitor-status.pending {
+    background: #fff3cd;
+    color: #946200;
+    padding: 8px 14px;
+    border-radius: 30px;
+    font-size: 13px;
+    font-weight: 500;
+    display: inline-block;
+}
+
+
+
+/* Gatekeeper Dashboard Statistics */
+
+.gk-overview-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+    width: 100%;
+}
+
+.gk-overview-grid .dashboard-stat-card {
+    min-width: 0;
+    min-height: 165px;
+    padding: 22px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    background: #ffffff;
+    border: 1px solid #e7edf3;
+    border-radius: 20px;
+    box-shadow: 0 8px 25px rgba(30, 55, 80, 0.05);
+}
+
+.gk-overview-grid .dashboard-stat-icon {
+    flex: 0 0 66px;
+    width: 66px;
+    height: 66px;
+    border-radius: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 25px;
+}
+
+.gk-overview-grid .dashboard-stat-info {
+    min-width: 0;
+}
+
+.gk-overview-grid .dashboard-stat-info p {
+    margin-bottom: 8px;
+    color: #8291a5;
+    font-size: 15px;
+}
+
+.gk-overview-grid .dashboard-stat-info h3 {
+    margin-bottom: 8px;
+    color: #20364c;
+    font-size: 30px;
+    font-weight: 700;
+}
+
+.gk-overview-grid .dashboard-stat-info small {
+    color: #8291a5;
+    font-size: 13px;
+}
+
+@media (max-width: 1100px) {
+    .gk-overview-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 576px) {
+    .gk-overview-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+
+/* Gatekeeper Dashboard - Admin Style Cards */
+
+.gk-overview-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 22px;
+    width: 100%;
+}
+
+.gk-overview-grid .dashboard-stat-card {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    min-width: 0;
+    min-height: 165px;
+    padding: 22px 26px;
+    background: #fff;
+    border: 1px solid #e7edf3;
+    border-radius: 18px;
+    box-shadow: 0 8px 25px rgba(30, 55, 80, 0.05);
+}
+
+.gk-overview-grid .dashboard-stat-icon {
+    flex: 0 0 66px;
+    width: 66px;
+    height: 66px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 17px;
+    font-size: 25px;
+}
+
+.gk-overview-grid .dashboard-stat-icon.blue {
+    background: #e8f0ff;
+    color: #3982df;
+}
+
+.gk-overview-grid .dashboard-stat-icon.green {
+    background: #e2f6ed;
+    color: #16a36b;
+}
+
+.gk-overview-grid .dashboard-stat-icon.purple {
+    background: #f0e9ff;
+    color: #8b5ce1;
+}
+
+.gk-overview-grid .dashboard-stat-info {
+    min-width: 0;
+    flex: 1;
+}
+
+.gk-overview-grid .dashboard-stat-info p {
+    margin-bottom: 7px;
+    color: #8291a5;
+    font-size: 15px;
+}
+
+.gk-overview-grid .dashboard-stat-info h3 {
+    margin-bottom: 8px;
+    color: #20364c;
+    font-size: 30px;
+    font-weight: 700;
+}
+
+.gk-overview-grid .dashboard-stat-info small {
+    color: #8291a5;
+    font-size: 13px;
+}
+
+@media (max-width: 1000px) {
+    .gk-overview-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 576px) {
+    .gk-overview-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.visitor-status.rejected {
+    background: #fee2e2;
+    color: #dc2626;
+}
+

@@ -239,50 +239,86 @@
 
     <!-- Overview Cards -->
     
-        <!-- Overview Statistics -->
-        <div class="row g-3 mb-4">
+    
+<!-- Overview Statistics -->
 
-            <div class="col-xl-3 col-md-6">
-                <div class="gk-stat-card">
-                    <div class="gk-stat-icon" style="background:#e8f5f7;color:#168b9d;">
-                        <i class="fa-solid fa-users"></i>
-                    </div>
-                    <h3>{{ total_visitors }}</h3>
-                    <p>Total Visitors</p>
-                </div>
-            </div>
 
-            <div class="col-xl-3 col-md-6">
-                <div class="gk-stat-card">
-                    <div class="gk-stat-icon" style="background:#eaf2ff;color:#3975d7;">
-                        <i class="fa-solid fa-calendar-day"></i>
-                    </div>
-                    <h3>{{ today_visitors }}</h3>
-                    <p>Today's Visitors</p>
-                </div>
-            </div>
+<!-- Visitor Overview Heading -->
+<div class="dashboard-section-heading">
+    <h5>Visitor Overview</h5>
 
-            <div class="col-xl-3 col-md-6">
-                <div class="gk-stat-card">
-                    <div class="gk-stat-icon" style="background:#e6f7ed;color:#198754;">
-                        <i class="fa-solid fa-person-circle-check"></i>
-                    </div>
-                    <h3>{{ currently_inside }}</h3>
-                    <p>Currently Inside</p>
-                </div>
-            </div>
+    <select id="gatekeeperVisitorFilter"
+            class="form-select form-select-sm"
+            style="width:115px;">
+        <option value="total" selected>Total</option>
+        <option value="today">Today</option>
+    </select>
+</div>
 
-            <div class="col-xl-3 col-md-6">
-                <div class="gk-stat-card">
-                    <div class="gk-stat-icon" style="background:#fff4e5;color:#e99a24;">
-                        <i class="fa-solid fa-person-walking-arrow-right"></i>
-                    </div>
-                    <h3>{{ checked_out }}</h3>
-                    <p>Checked Out</p>
-                </div>
-            </div>
+<!-- Visitor Statistics -->
+<div class="dashboard-stats-grid gk-overview-grid">
 
+    <!-- Total Visitors -->
+    <div class="dashboard-stat-card">
+        <div class="dashboard-stat-icon blue">
+            <i class="fa-solid fa-users"></i>
         </div>
+
+        <div class="dashboard-stat-info">
+            <p class="gk-visitor-title">Total Visitors</p>
+
+            <h3 class="gk-visitor-count"
+                data-total="{{ total_visitors }}"
+                data-today="{{ today_visitors }}">
+                {{ total_visitors }}
+            </h3>
+
+            <small>All registered visitors</small>
+        </div>
+    </div>
+
+    <!-- Checked In -->
+    <div class="dashboard-stat-card">
+        <div class="dashboard-stat-icon green">
+            <i class="fa-solid fa-user-check"></i>
+        </div>
+
+        <div class="dashboard-stat-info">
+            <p class="gk-visitor-title">Total Checked In</p>
+
+            <h3 class="gk-visitor-count"
+                data-total="{{ total_checked_in }}"
+                data-today="{{ today_checked_in }}">
+                {{ total_checked_in }}
+            </h3>
+
+            <small>Visitors currently inside</small>
+        </div>
+    </div>
+
+    <!-- Checked Out -->
+    <div class="dashboard-stat-card">
+        <div class="dashboard-stat-icon purple">
+            <i class="fa-solid fa-right-from-bracket"></i>
+        </div>
+
+        <div class="dashboard-stat-info">
+            <p class="gk-visitor-title">Total Checked Out</p>
+
+            <h3 class="gk-visitor-count"
+                data-total="{{ total_checked_out }}"
+                data-today="{{ today_checked_out }}">
+                {{ total_checked_out }}
+            </h3>
+
+            <small>Completed visits</small>
+        </div>
+    </div>
+
+</div>
+
+
+
 
 
 
@@ -472,4 +508,81 @@
 
 </div>
 
+{% endblock %}
+{% block extra_js %}
+<script>
+    (function () {
+
+    function initializeVisitorFilter() {
+
+        const filter = document.getElementById('gatekeeperVisitorFilter');
+
+        const cards = document.querySelectorAll(
+            '.gk-overview-grid .dashboard-stat-card'
+        );
+
+        console.log("Visitor Filter:", filter);
+        console.log("Total Cards Found:", cards.length);
+
+        if (!filter || cards.length !== 3) {
+            console.error("Visitor filter or cards not found!");
+            return;
+        }
+
+        const titles = {
+            total: [
+                'Total Visitors',
+                'Total Checked In',
+                'Total Checked Out'
+            ],
+            today: [
+                "Today's Visitors",
+                "Today's Checked In",
+                "Today's Checked Out"
+            ]
+        };
+
+        function updateCards() {
+
+            const selected = filter.value;
+
+            console.log("Selected Filter:", selected);
+
+            cards.forEach(function (card, index) {
+
+                const count = card.querySelector('.gk-visitor-count');
+                const title = card.querySelector('.gk-visitor-title');
+
+                if (!count || !title) {
+                    console.error("Card elements missing:", index);
+                    return;
+                }
+
+                console.log(
+                    "Card", index,
+                    "Today:", count.dataset.today,
+                    "Total:", count.dataset.total
+                );
+
+                count.textContent = count.dataset[selected];
+                title.textContent = titles[selected][index];
+
+            });
+        }
+
+        filter.addEventListener('change', updateCards);
+
+        updateCards();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initializeVisitorFilter);
+    } else {
+        initializeVisitorFilter();
+    }
+
+})();
+
+
+</script>
 {% endblock %}

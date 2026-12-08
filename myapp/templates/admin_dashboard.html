@@ -16,64 +16,88 @@
             <p>Here's what's happening at your organization today.</p>
         </div>
 
-        <a href="{% url 'add_visitor' %}" class="btn btn-primary">
-            <i class="fa-solid fa-plus"></i> Add Visitor
+        <a href="{% url 'pending_visitor_approvals' %}" class="btn btn-primary">
+            <i class="fa-solid fa-plus"></i> Visitor Approval
         </a>
     </div>
 
-    <!-- Visitor Overview -->
-    <div class="dashboard-section-heading">
-        <h5>Visitor Overview</h5>
-        <span>Today's activity</span>
+<!-- Visitor Overview -->
+
+
+
+<!-- Visitor Overview -->
+<div class="dashboard-section-heading">
+    <h5>Visitor Overview</h5>
+
+    <select id="visitorGlobalFilter" class="form-select form-select-sm"
+            style="width: 115px;">
+        <option value="today" selected>Today</option>
+        <option value="total">Total</option>
+    </select>
+</div>
+
+<div class="dashboard-stats-grid visitor-overview-grid">
+
+    <!-- Total Visitors -->
+    <div class="dashboard-stat-card">
+        <div class="dashboard-stat-icon blue">
+            <i class="fa-solid fa-users"></i>
+        </div>
+
+        <div class="dashboard-stat-info">
+            <p class="visitor-title">Today's Visitors</p>
+
+            <h3 class="visitor-count"
+                data-today="{{ today_visitors }}"
+                data-total="{{ total_visitors }}">
+                {{ today_visitors }}
+            </h3>
+
+            <small>Registered visitors</small>
+        </div>
     </div>
 
-    <div class="dashboard-stats-grid">
-
-        <div class="dashboard-stat-card">
-            <div class="dashboard-stat-icon blue">
-                <i class="fa-solid fa-users"></i>
-            </div>
-            <div class="dashboard-stat-info">
-                <p>Total Visitors</p>
-                <h3>{{ total_visitors }}</h3>
-                <small>All registered visitors</small>
-            </div>
+    <!-- Checked In -->
+    <div class="dashboard-stat-card">
+        <div class="dashboard-stat-icon green">
+            <i class="fa-solid fa-user-check"></i>
         </div>
 
-        <div class="dashboard-stat-card">
-            <div class="dashboard-stat-icon green">
-                <i class="fa-solid fa-user-check"></i>
-            </div>
-            <div class="dashboard-stat-info">
-                <p>Today's Visitors</p>
-                <h3>{{ today_visitors }}</h3>
-                <small>Visitors registered today</small>
-            </div>
-        </div>
+        <div class="dashboard-stat-info">
+            <p class="visitor-title">Today's Checked In</p>
 
-        <div class="dashboard-stat-card">
-            <div class="dashboard-stat-icon orange">
-                <i class="fa-solid fa-door-open"></i>
-            </div>
-            <div class="dashboard-stat-info">
-                <p>Currently Inside</p>
-                <h3>{{ currently_inside }}</h3>
-                <small>Visitors not checked out</small>
-            </div>
-        </div>
+            <h3 class="visitor-count"
+                data-today="{{ today_checked_in }}"
+                data-total="{{ total_checked_in }}">
+                {{ today_checked_in }}
+            </h3>
 
-        <div class="dashboard-stat-card">
-            <div class="dashboard-stat-icon purple">
-                <i class="fa-solid fa-right-from-bracket"></i>
-            </div>
-            <div class="dashboard-stat-info">
-                <p>Checked Out</p>
-                <h3>{{ checked_out }}</h3>
-                <small>Completed visits</small>
-            </div>
+            <small>Visitors checked in</small>
         </div>
-
     </div>
+
+    <!-- Checked Out -->
+    <div class="dashboard-stat-card">
+        <div class="dashboard-stat-icon purple">
+            <i class="fa-solid fa-right-from-bracket"></i>
+        </div>
+
+        <div class="dashboard-stat-info">
+            <p class="visitor-title">Today's Checked Out</p>
+
+            <h3 class="visitor-count"
+                data-today="{{ today_checked_out }}"
+                data-total="{{ total_checked_out }}">
+                {{ today_checked_out }}
+            </h3>
+
+            <small>Completed visits</small>
+        </div>
+    </div>
+
+</div>
+
+
 
 
     <!-- Organization Overview -->
@@ -588,6 +612,49 @@ new Chart(typeCanvas, {
             ctx.restore();
         }
     }]
+});
+
+
+
+document.addEventListener('DOMContentLoaded', function () {
+
+    const filter = document.getElementById('visitorGlobalFilter');
+
+    if (!filter) return;
+
+    const cards = document.querySelectorAll(
+        '.visitor-overview-grid .dashboard-stat-card'
+    );
+
+    const titles = {
+        today: [
+            "Today's Visitors",
+            "Today's Checked In",
+            "Today's Checked Out"
+        ],
+        total: [
+            "Total Visitors",
+            "Total Checked In",
+            "Total Checked Out"
+        ]
+    };
+
+    filter.addEventListener('change', function () {
+
+        const selected = this.value;
+
+        cards.forEach(function (card, index) {
+
+            const count = card.querySelector('.visitor-count');
+            const title = card.querySelector('.visitor-title');
+
+            count.textContent = count.dataset[selected];
+            title.textContent = titles[selected][index];
+
+        });
+
+    });
+
 });
 
 

@@ -7,51 +7,40 @@
 
 {% block content %}
 
-<!-- Page Header -->
 {% include "msg.html" %}
-<div class="visitor-page-header">
 
+<!-- Page Header -->
+<div class="visitor-page-header">
     <div>
         <h4>Visitor Management</h4>
         <p>Manage and monitor all visitor records.</p>
     </div>
 
     <a href="{% url 'add_visitor' %}" class="btn btn-primary">
-    <i class="fa-solid fa-plus me-2"></i>
-    Add New Visitor
+        <i class="fa-solid fa-plus me-2"></i>
+        Add New Visitor
     </a>
-
 </div>
 
 
-<!-- Statistics -->
+<!-- Visitor Statistics -->
 <div class="row g-3 mb-4">
 
-    <div class="col-xl-4 col-md-4 col-12">
-        <div class="visitor-stat-card">
-            <div class="visitor-stat-icon blue">
-                <i class="fa-solid fa-users"></i>
-            </div>
-            <div>
-                <p>Total Visitors</p>
-                <h4>{{ total_visitors }}</h4>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-xl-4 col-md-4 col-12">
+    <!-- Checked In -->
+    <div class="col-xl-3 col-md-6 col-12">
         <div class="visitor-stat-card">
             <div class="visitor-stat-icon green">
-                <i class="fa-solid fa-door-open"></i>
+                <i class="fa-solid fa-user-check"></i>
             </div>
             <div>
-                <p>Currently Inside</p>
+                <p>Checked In</p>
                 <h4>{{ inside_visitors }}</h4>
             </div>
         </div>
     </div>
 
-    <div class="col-xl-4 col-md-4 col-12">
+    <!-- Checked Out -->
+    <div class="col-xl-3 col-md-6 col-12">
         <div class="visitor-stat-card">
             <div class="visitor-stat-icon orange">
                 <i class="fa-solid fa-right-from-bracket"></i>
@@ -63,12 +52,39 @@
         </div>
     </div>
 
+    <!-- Rejected -->
+    <div class="col-xl-3 col-md-6 col-12">
+        <div class="visitor-stat-card">
+            <div class="visitor-stat-icon red">
+                <i class="fa-solid fa-circle-xmark" style="color:red;"></i>
+            </div>
+            <div>
+                <p>Rejected</p>
+                <h4>{{ rejected_visitors }}</h4>
+            </div>
+        </div>
+    </div>
+
+    <!-- Waiting Approval -->
+    <div class="col-xl-3 col-md-6 col-12">
+        <div class="visitor-stat-card">
+            <div class="visitor-stat-icon purple">
+                <i class="fa-solid fa-clock"></i>
+            </div>
+            <div>
+                <p>Waiting Approval</p>
+                <h4>{{ pending_visitors }}</h4>
+            </div>
+        </div>
+    </div>
+
 </div>
 
 
 <!-- Visitor Table Card -->
 <div class="visitor-list-card">
 
+    <!-- Heading -->
     <div class="visitor-list-heading">
 
         <div>
@@ -76,70 +92,79 @@
             <p>Complete visitor registration records</p>
         </div>
 
-       <div class="dropdown">
-    <button class="btn btn-outline-secondary btn-sm dropdown-toggle"
-            type="button"
-            data-bs-toggle="dropdown"
-            aria-expanded="false"
-            style="background-color:#27e427;color:blue;">
-        <i class="fa-solid fa-download me-1"></i>
-        Export
-    </button>
+        <!-- Export -->
+        <div class="dropdown">
+            <button class="btn btn-outline-secondary btn-sm dropdown-toggle"
+                    type="button"
+                    data-bs-toggle="dropdown"
+                    aria-expanded="false"
+                    style="background-color:#27e427;color:blue;">
 
-    <ul class="dropdown-menu">
-        <li>
-            <a class="dropdown-item" href="{% url 'export_visitors' 'excel' %}">
-                <i class="fa-solid fa-file-excel text-success me-2"></i>
-                Excel (.xlsx)
-            </a>
-        </li>
-        <li>
-            <a class="dropdown-item" href="{% url 'export_visitors' 'csv' %}">
-                <i class="fa-solid fa-file-csv text-primary me-2"></i>
-                CSV (.csv)
-            </a>
-        </li>
-        <li>
-            <a class="dropdown-item" href="{% url 'export_visitors' 'pdf' %}">
-                <i class="fa-solid fa-file-pdf text-danger me-2"></i>
-                PDF (.pdf)
-            </a>
-        </li>
-    </ul>
-</div>
+                <i class="fa-solid fa-download me-1"></i>
+                Export
+            </button>
+
+            <ul class="dropdown-menu">
+                <li>
+                    <a class="dropdown-item"
+                       href="{% url 'export_visitors' 'excel' %}">
+                        <i class="fa-solid fa-file-excel text-success me-2"></i>
+                        Excel (.xlsx)
+                    </a>
+                </li>
+
+                <li>
+                    <a class="dropdown-item"
+                       href="{% url 'export_visitors' 'csv' %}">
+                        <i class="fa-solid fa-file-csv text-primary me-2"></i>
+                        CSV (.csv)
+                    </a>
+                </li>
+
+                <li>
+                    <a class="dropdown-item"
+                       href="{% url 'export_visitors' 'pdf' %}">
+                        <i class="fa-solid fa-file-pdf text-danger me-2"></i>
+                        PDF (.pdf)
+                    </a>
+                </li>
+            </ul>
+        </div>
 
     </div>
-
 
     <!-- Search and Filters -->
     <div class="visitor-filters">
 
         <div class="visitor-search">
             <i class="fa-solid fa-magnifying-glass"></i>
+
             <input type="text"
                    id="visitorSearch"
                    placeholder="Search name or mobile...">
         </div>
 
         <select id="statusFilter" class="form-select">
-            <option value="">All Status</option>
-            <option value="inside">Inside</option>
-            <option value="checked out">Checked Out</option>
-        </select>
+    <option value="">All Status</option>
+    <option value="inside">Checked In</option>
+    <option value="checked out">Checked Out</option>
+    <option value="rejected">Rejected</option>
+    <option value="pending">Waiting for Approval</option>
+</select>
 
-        <input type="date" class="form-control" id="dateFilter">
+        <input type="date"
+               class="form-control"
+               id="dateFilter">
 
     </div>
 
-
-    <!-- Table -->
+    <!-- Visitor Table -->
     <div class="table-responsive">
 
         <table class="table visitor-table align-middle">
 
-             <thead>
+            <thead>
                 <tr>
-                    {% comment %} <th>Visitor ID</th> {% endcomment %}
                     <th>Visitor Name</th>
                     <th>Entry Time</th>
                     <th>Exit Time</th>
@@ -148,26 +173,28 @@
                 </tr>
             </thead>
 
-          <tbody id="visitorTableBody">
+            <tbody id="visitorTableBody">
 
                 {% for visitor in visitors %}
 
-                <tr data-date="{{ visitor.visit_date|date:'Y-m-d' }}"
-                    data-status="{{ visitor.status|lower }}">
+                <tr
+                    data-date="{{ visitor.visit_date|date:'Y-m-d' }}"
+                    data-status="{{ visitor.status|lower }}"
+                    data-approval="{{ visitor.approval_status|lower }}">
 
-                    {% comment %} <td>{{ visitor.visitor_id }}</td> {% endcomment %}
-
+                    <!-- Visitor Name -->
                     <td>
                         <div class="visitor-name">
-                           
                             <strong>{{ visitor.visitor_name }}</strong>
                         </div>
                     </td>
 
-                    
+                    <!-- Entry Time -->
+                    <td>
+                        {{ visitor.entry_time|time:"h:i A" }}
+                    </td>
 
-                    <td>{{ visitor.entry_time|time:"h:i A" }}</td>
-
+                    <!-- Exit Time -->
                     <td>
                         {% if visitor.exit_time %}
                             {{ visitor.exit_time|time:"h:i A" }}
@@ -176,44 +203,66 @@
                         {% endif %}
                     </td>
 
+                    <!-- Status -->
+                                        
                     <td>
-                        {% if visitor.status == 'Inside' %}
-                            <span class="visitor-status inside">
-                                Inside
+
+                        {% if visitor.approval_status == 'Rejected' %}
+
+                            <span class="visitor-status rejected">
+                                Rejected
                             </span>
-                        {% else %}
+
+                        {% elif visitor.approval_status == 'Pending' %}
+
+                            <span class="visitor-status pending">
+                                Waiting for Approval
+                            </span>
+
+                        {% elif visitor.status == 'Inside' %}
+
+                            <span class="visitor-status inside">
+                                Checked In
+                            </span>
+
+                        {% elif visitor.status == 'Checked Out' %}
+
                             <span class="visitor-status checked-out">
                                 Checked Out
                             </span>
+
+                        {% else %}
+
+                            <span class="visitor-status">
+                                {{ visitor.status }}
+                            </span>
+
                         {% endif %}
+
                     </td>
 
-                   <td>
+                    <!-- Actions -->
+                    <td>
                         <div class="d-flex gap-2">
 
-                            {% if visitor.status == 'Inside' %}
-                            <form method="POST"
-                                action="{% url 'mark_out_visitor' visitor.id %}">
-                                {% csrf_token %}
-                                <button type="submit" class="btn btn-sm btn-warning">
-                                    Mark Out
-                                </button>
-                            </form>
+                            {% if visitor.approval_status == 'Approved' and visitor.status == 'Inside' %}
+
+                                <form method="POST"
+                                      action="{% url 'mark_out_visitor' visitor.id %}">
+                                    {% csrf_token %}
+
+                                    <button type="submit"
+                                            class="btn btn-sm btn-warning" style="background-color:#e6240840;">
+                                        Mark Out
+                                    </button>
+                                </form>
+
                             {% endif %}
 
                             <a href="{% url 'view_visitor' visitor.id %}"
-                            class="btn btn-sm btn-info">
+                               class="btn btn-sm btn-info">
                                 View
                             </a>
-
-                            {% comment %} <form method="POST"
-                                action="{% url 'delete_visitor' visitor.id %}"
-                                onsubmit="return confirm('Are you sure you want to delete this visitor?');">
-                                {% csrf_token %}
-                                <button type="submit" class="btn btn-sm btn-danger">
-                                    Delete
-                                </button>
-                            </form> {% endcomment %}
 
                         </div>
                     </td>
@@ -223,7 +272,7 @@
                 {% empty %}
 
                 <tr>
-                    <td colspan="9" class="text-center">
+                    <td colspan="5" class="text-center">
                         No visitors found.
                     </td>
                 </tr>
@@ -236,18 +285,14 @@
 
     </div>
 
-
     <!-- Pagination -->
-<div class="visitor-pagination">
-    <span>Showing {{ visitors|length }} visitors</span>
-</div>
-
-
+    <div class="visitor-pagination">
+        <span id="visitorCount">
+            Showing {{ visitors|length }} visitors
+        </span>
     </div>
 
 </div>
-
-
 
 {% endblock %}
 
@@ -256,40 +301,77 @@
 
 <script>
 
-const searchInput = document.getElementById('visitorSearch');
-const statusFilter = document.getElementById('statusFilter');
-const dateFilter = document.getElementById('dateFilter');
+document.addEventListener('DOMContentLoaded', function () {
 
-function filterVisitors() {
-
-    const search = searchInput.value.toLowerCase().trim();
-    const status = statusFilter.value.toLowerCase();
-    const date = dateFilter.value;
-
+    const searchInput = document.getElementById('visitorSearch');
+    const statusFilter = document.getElementById('statusFilter');
+    const dateFilter = document.getElementById('dateFilter');
     const rows = document.querySelectorAll(
         '#visitorTableBody tr[data-status]'
     );
+    const visitorCount = document.getElementById('visitorCount');
 
-    rows.forEach(row => {
+    function filterVisitors() {
 
-        const text = row.innerText.toLowerCase();
-        const rowStatus = row.dataset.status;
-        const rowDate = row.dataset.date;
+        const search = searchInput.value.toLowerCase().trim();
+        const status = statusFilter.value.toLowerCase();
+        const date = dateFilter.value;
 
-        const searchMatch = text.includes(search);
-        const statusMatch = !status || rowStatus === status;
-        const dateMatch = !date || rowDate === date;
+        let visibleCount = 0;
 
-        row.style.display =
-            searchMatch && statusMatch && dateMatch ? '' : 'none';
+        rows.forEach(function (row) {
 
-    });
+            const text = row.innerText.toLowerCase();
+            const rowStatus = row.dataset.status.toLowerCase();
+            const approval = row.dataset.approval.toLowerCase();
+            const rowDate = row.dataset.date;
 
-}
+            const searchMatch = text.includes(search);
+            const dateMatch = !date || rowDate === date;
 
-searchInput.addEventListener('input', filterVisitors);
-statusFilter.addEventListener('change', filterVisitors);
-dateFilter.addEventListener('change', filterVisitors);
+            let statusMatch = true;
+
+            if (status === 'inside') {
+                statusMatch =
+                    approval === 'approved' &&
+                    rowStatus === 'inside';
+            }
+
+            else if (status === 'checked out') {
+                statusMatch =
+                    approval === 'approved' &&
+                    rowStatus === 'checked out';
+            }
+
+            else if (status === 'rejected') {
+                statusMatch = row.dataset.approval === 'rejected';
+            }
+
+            else if (status === 'pending') {
+                statusMatch = approval === 'pending';
+            }
+
+            const showRow =
+                searchMatch && statusMatch && dateMatch;
+
+            row.style.display = showRow ? '' : 'none';
+
+            if (showRow) {
+                visibleCount++;
+            }
+
+        });
+
+        visitorCount.textContent =
+            'Showing ' + visibleCount + ' visitors';
+
+    }
+
+    searchInput.addEventListener('input', filterVisitors);
+    statusFilter.addEventListener('change', filterVisitors);
+    dateFilter.addEventListener('change', filterVisitors);
+
+});
 
 </script>
 

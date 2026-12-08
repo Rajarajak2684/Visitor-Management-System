@@ -7,10 +7,18 @@ from .models import *
 from functools import wraps
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import logout
+from reportlab.platypus import Table, TableStyle
+from reportlab.lib.styles import getSampleStyleSheet
 
 import csv
 from io import BytesIO
 from xml.sax.saxutils import escape
+
+from django.contrib.auth.tokens import default_token_generator
+from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
+from django.utils.encoding import force_bytes, force_str
+from django.core.mail import send_mail
+from django.urls import reverse
 
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment
@@ -146,12 +154,28 @@ def login_view(request):
             messages.error(request, "Please fill all fields.")
             return render(request, 'login.html')
 
-        # 1. Admin Login
-        if (
-            email.lower() == "admin@gmail.com"
-            and password == "Admin@123"
-        ):
+        # =================================
+        # 1. ADMIN LOGIN (DJANGO USER MODEL)
+        # =================================
 
+        admin_user = User.objects.filter(
+            email__iexact=email,
+            is_staff=True
+        ).first()
+
+        if admin_user and not hasattr(admin_user, 'gatekeeper_profile'):
+
+            user = authenticate(
+                request,
+                username=admin_user.username,
+                password=password
+            )
+
+            if user is None:
+                messages.error(request, "Incorrect password.")
+                return render(request, 'login.html')
+
+            login(request, user)
             request.session['superadmin_logged_in'] = True
 
             if remember_me:
@@ -161,15 +185,19 @@ def login_view(request):
 
             return redirect('dashboard_page')
 
-        # 2. Gatekeeper Login
+        # =================================
+        # 2. GATEKEEPER LOGIN
+        # =================================
+
         try:
-            gatekeeper_user = User.objects.get(email__iexact=email)
+            gatekeeper_user = User.objects.get(
+                email__iexact=email
+            )
 
         except User.DoesNotExist:
             messages.error(request, "Email does not exist.")
             return render(request, 'login.html')
 
-        # Authenticate Gatekeeper
         user = authenticate(
             request,
             username=gatekeeper_user.username,
@@ -180,7 +208,6 @@ def login_view(request):
             messages.error(request, "Incorrect password.")
             return render(request, 'login.html')
 
-        # Check Gatekeeper Profile
         try:
             gatekeeper = user.gatekeeper_profile
 
@@ -188,7 +215,6 @@ def login_view(request):
             messages.error(request, "Gatekeeper profile not found.")
             return render(request, 'login.html')
 
-        # Check Account Status
         if gatekeeper.status != 'Active':
             messages.error(
                 request,
@@ -223,6 +249,7 @@ from django.utils import timezone
 from django.db.models import Count
 from django.contrib.auth.decorators import login_required
 
+
 @login_required(login_url='login_page')
 @gatekeeper_required
 def gatekeeper_dashboard(request):
@@ -240,25 +267,44 @@ def gatekeeper_dashboard(request):
 
     today = timezone.localdate()
 
-    # Visitor database
     visitors = Visitor.objects.all()
 
-    # Visitor Statistics
+    # =========================
+    # TOTAL VISITOR STATISTICS
+    # =========================
+
     total_visitors = visitors.count()
+
+    total_checked_in = visitors.filter(
+        status='Inside'
+    ).count()
+
+    total_checked_out = visitors.filter(
+        status='Checked Out'
+    ).count()
+
+    # =========================
+    # TODAY VISITOR STATISTICS
+    # =========================
 
     today_visitors = visitors.filter(
         visit_date=today
     ).count()
 
-    currently_inside = visitors.filter(
+    today_checked_in = visitors.filter(
+        visit_date=today,
         status='Inside'
     ).count()
 
-    checked_out = visitors.filter(
+    today_checked_out = visitors.filter(
+        visit_date=today,
         status='Checked Out'
     ).count()
 
-    # Recent Visitors
+    # =========================
+    # RECENT VISITORS
+    # =========================
+
     recent_visitors = visitors.select_related(
         'visitor_type',
         'employee'
@@ -270,10 +316,15 @@ def gatekeeper_dashboard(request):
     context = {
         'gatekeeper': gatekeeper,
 
+        # Total statistics
         'total_visitors': total_visitors,
+        'total_checked_in': total_checked_in,
+        'total_checked_out': total_checked_out,
+
+        # Today's statistics
         'today_visitors': today_visitors,
-        'currently_inside': currently_inside,
-        'checked_out': checked_out,
+        'today_checked_in': today_checked_in,
+        'today_checked_out': today_checked_out,
 
         'recent_visitors': recent_visitors,
     }
@@ -336,6 +387,30 @@ def admin_dashboard_view(request):
     checked_out = visitors.filter(
         status='Checked Out'
     ).count()
+    
+    
+    # Today's Checked In
+    today_checked_in = visitors.filter(
+        visit_date=today,
+        status='Inside'
+    ).count()
+
+    # Total Checked In (currently inside)
+    total_checked_in = visitors.filter(
+        status='Inside'
+    ).count()
+
+    # Today's Checked Out
+    today_checked_out = visitors.filter(
+        visit_date=today,
+        status='Checked Out'
+    ).count()
+
+    # Total Checked Out
+    total_checked_out = visitors.filter(
+        status='Checked Out'
+    ).count()
+
 
     # Previous day comparison
     yesterday = today - timedelta(days=1)
@@ -477,6 +552,12 @@ def admin_dashboard_view(request):
         'currently_inside': currently_inside,
         'checked_out': checked_out,
         'yesterday_visitors': yesterday_visitors,
+        
+        'today_checked_in': today_checked_in,
+        'total_checked_in': total_checked_in,
+        'today_checked_out': today_checked_out,
+        'total_checked_out': total_checked_out,
+
 
         # Organization statistics
         'total_employees': total_employees,
@@ -514,28 +595,73 @@ def admin_dashboard_view(request):
 from django.db.models import Count
 from .models import Visitor
 
+
+
+
 @module_permission_required('visitor_list')
 def visitor_list(request):
 
-    visitors = Visitor.objects.select_related(
+    all_visitors = Visitor.objects.select_related(
         'visitor_type',
         'employee'
     ).all()
-    
-    
 
-    total_visitors = visitors.count()
-    inside_visitors = visitors.filter(status='Inside').count()
-    checked_out_visitors = visitors.filter(status='Checked Out').count()
+    status_filter = request.GET.get('status', '').strip()
+
+    visitors = all_visitors
+
+    if status_filter == 'inside':
+        visitors = visitors.filter(
+            status='Inside',
+            approval_status='Approved'
+        )
+
+    elif status_filter == 'checked out':
+        visitors = visitors.filter(
+            status='Checked Out',
+            approval_status='Approved'
+        )
+
+    elif status_filter == 'rejected':
+        visitors = visitors.filter(
+            approval_status='Rejected'
+        )
+
+    elif status_filter == 'pending':
+        visitors = visitors.filter(
+            approval_status='Pending'
+        )
+
+    # Statistics
+    inside_visitors = all_visitors.filter(
+        status='Inside',
+        approval_status='Approved'
+    ).count()
+
+    checked_out_visitors = all_visitors.filter(
+        status='Checked Out',
+        approval_status='Approved'
+    ).count()
+
+    rejected_visitors = all_visitors.filter(
+        approval_status='Rejected'
+    ).count()
+
+    pending_visitors = all_visitors.filter(
+        approval_status='Pending'
+    ).count()
 
     context = {
         'visitors': visitors,
-        'total_visitors': total_visitors,
         'inside_visitors': inside_visitors,
         'checked_out_visitors': checked_out_visitors,
+        'rejected_visitors': rejected_visitors,
+        'pending_visitors': pending_visitors,
+        'selected_status': status_filter,
     }
 
     return render(request, 'visitor_list.html', context)
+
 
 @module_permission_required('add_visitor')
 def add_visitor(request):
@@ -2671,5 +2797,118 @@ def support_view(request):
 
     return render(request, 'support.html', context)
 
+
+# =====================================
+# FORGOT PASSWORD
+# =====================================
+
+def forgot_password_view(request):
+
+    if request.method == 'POST':
+
+        email = request.POST.get('email', '').strip()
+
+        if not email:
+            return render(request, 'forgot_password.html', {
+                'error': 'Please enter your email address.'
+            })
+
+        user = User.objects.filter(email__iexact=email).first()
+
+        # Generic response prevents revealing whether an email exists
+        if user and user.is_active:
+
+            uid = urlsafe_base64_encode(force_bytes(user.pk))
+            token = default_token_generator.make_token(user)
+
+            reset_path = reverse(
+                'reset_password',
+                kwargs={
+                    'uidb64': uid,
+                    'token': token
+                }
+            )
+
+            reset_link = request.build_absolute_uri(reset_path)
+
+            subject = 'VisitorDesk - Password Reset'
+
+            message = f"""
+Hello,
+
+We received a request to reset your VisitorDesk password.
+
+Click the link below to set a new password:
+
+{reset_link}
+
+If you did not request this, ignore this email.
+
+Regards,
+VisitorDesk Team
+"""
+
+            send_mail(
+                subject,
+                message,
+                None,
+                [user.email],
+                fail_silently=False
+            )
+
+        return render(request, 'password_reset_message.html', {
+            'message': 'If an account exists with that email, a password reset link has been sent.'
+        })
+
+    return render(request, 'forgot_password.html')
+
+
+# =====================================
+# RESET PASSWORD
+# =====================================
+
+def reset_password_view(request, uidb64, token):
+
+    try:
+        uid = force_str(urlsafe_base64_decode(uidb64))
+        user = User.objects.get(pk=uid)
+
+    except (TypeError, ValueError, OverflowError, User.DoesNotExist):
+        user = None
+
+    if user is None or not default_token_generator.check_token(user, token):
+
+        return render(request, 'password_reset_message.html', {
+            'message': 'This password reset link is invalid or expired.'
+        })
+
+    if request.method == 'POST':
+
+        password = request.POST.get('password', '')
+        confirm_password = request.POST.get('confirm_password', '')
+
+        if not password or not confirm_password:
+            return render(request, 'reset_password.html', {
+                'error': 'Please fill both password fields.'
+            })
+
+        elif password != confirm_password:
+            return render(request, 'reset_password.html', {
+                'error': 'Passwords do not match.'
+            })
+
+        elif len(password) < 8:
+            return render(request, 'reset_password.html', {
+                'error': 'Password must be at least 8 characters.'
+            })
+
+        user.set_password(password)
+        user.save()
+
+        return render(request, 'password_reset_message.html', {
+            'message': 'Your password has been changed successfully. You can now login.'
+        })
+
+    return render(request, 'reset_password.html')
 
 
