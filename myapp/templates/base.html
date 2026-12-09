@@ -141,11 +141,11 @@
 
                     <div class="master-submenu" id="visitorSubmenu">
 
-                        {% if request.session.superadmin_logged_in or 'add_visitor' in gatekeeper_sidebar_permissions %}
-                        <a href="{% url 'add_visitor' %}" class="submenu-link">
-                            <i class="fa-solid fa-user-plus"></i>
-                            <span>Add Visitor</span>
-                        </a>
+                        {% if 'add_visitor' in gatekeeper_sidebar_permissions and not request.session.superadmin_logged_in %}
+                            <a href="{% url 'add_visitor' %}" class="submenu-link">
+                                <i class="fa-solid fa-user-plus"></i>
+                                <span>Add Visitor</span>
+                            </a>
                         {% endif %}
 
                         {% if request.session.superadmin_logged_in or 'visitor_list' in gatekeeper_sidebar_permissions %}

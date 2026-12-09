@@ -2440,10 +2440,9 @@ def gatekeeper_permissions_view(request):
     ]
 
     allowed_widgets = [
-        'total_visitors',
         'today_visitors',
-        'currently_inside',
-        'recent_visitors',
+        'today_checked_in',
+        'today_checked_out',
     ]
 
     selected_gatekeeper = None

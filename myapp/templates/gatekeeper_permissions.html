@@ -176,14 +176,14 @@
                         </label>
                     </div>
 
-                    <div class="col-md-6 col-lg-4">
+                    {% comment %} <div class="col-md-6 col-lg-4">
                         <label class="border rounded p-3 w-100">
                             <input type="checkbox" class="form-check-input sidebarPermission"
                                    name="sidebar_permissions" value="reports"
                                    {% if 'reports' in selected_permissions %}checked{% endif %}>
                             <span class="ms-2 fw-semibold">Reports</span>
                         </label>
-                    </div>
+                    </div> {% endcomment %}
 
                     <div class="col-md-6 col-lg-4">
                         <label class="border rounded p-3 w-100">
@@ -198,66 +198,69 @@
         </div>
 
         <!-- Dashboard widgets -->
-        <div class="card border-0 shadow-sm mb-4">
-            <div class="card-header bg-white py-3 d-flex justify-content-between">
-                <div>
-                    <h5 class="fw-bold mb-1">Dashboard Widgets</h5>
-                    <small class="text-muted">Choose dashboard information to display.</small>
-                </div>
-                <div>
-                    <button type="button" class="btn btn-sm btn-outline-primary"
-                            onclick="selectGroup('widgetPermission', true)">
-                        Select All
-                    </button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary"
-                            onclick="selectGroup('widgetPermission', false)">
-                        Clear All
-                    </button>
-                </div>
-            </div>
-
-            <div class="card-body">
-                <div class="row g-3">
-
-                    <div class="col-md-6 col-lg-3">
-                        <label class="border rounded p-3 w-100">
-                            <input type="checkbox" class="form-check-input widgetPermission"
-                                   name="widget_permissions" value="total_visitors"
-                                   {% if 'total_visitors' in selected_widgets %}checked{% endif %}>
-                            <span class="ms-2 fw-semibold">Total Visitors</span>
-                        </label>
-                    </div>
-
-                    <div class="col-md-6 col-lg-3">
-                        <label class="border rounded p-3 w-100">
-                            <input type="checkbox" class="form-check-input widgetPermission"
-                                   name="widget_permissions" value="today_visitors"
-                                   {% if 'today_visitors' in selected_widgets %}checked{% endif %}>
-                            <span class="ms-2 fw-semibold">Today's Visitors</span>
-                        </label>
-                    </div>
-
-                    <div class="col-md-6 col-lg-3">
-                        <label class="border rounded p-3 w-100">
-                            <input type="checkbox" class="form-check-input widgetPermission"
-                                   name="widget_permissions" value="currently_inside"
-                                   {% if 'currently_inside' in selected_widgets %}checked{% endif %}>
-                            <span class="ms-2 fw-semibold">Currently Inside</span>
-                        </label>
-                    </div>
-
-                    <div class="col-md-6 col-lg-3">
-                        <label class="border rounded p-3 w-100">
-                            <input type="checkbox" class="form-check-input widgetPermission"
-                                   name="widget_permissions" value="recent_visitors"
-                                   {% if 'recent_visitors' in selected_widgets %}checked{% endif %}>
-                            <span class="ms-2 fw-semibold">Recent Visitors</span>
-                        </label>
-                    </div>
-
-                </div>
-            </div>
+       
+{% comment %} <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <div>
+            <h5 class="fw-bold mb-1">Dashboard Widgets</h5>
+            <small class="text-muted">Choose dashboard information to display.</small>
         </div>
+
+        <div>
+            <button type="button" class="btn btn-sm btn-outline-primary"
+                    onclick="selectGroup('widgetPermission', true)">
+                Select All
+            </button>
+
+            <button type="button" class="btn btn-sm btn-outline-secondary"
+                    onclick="selectGroup('widgetPermission', false)">
+                Clear All
+            </button>
+        </div>
+    </div>
+
+    <div class="card-body">
+        <div class="row g-3">
+
+            <!-- Today's Visitors -->
+            <div class="col-md-6 col-lg-4">
+                <label class="border rounded p-3 w-100">
+                    <input type="checkbox"
+                           class="form-check-input widgetPermission"
+                           name="widget_permissions"
+                           value="today_visitors"
+                           {% if 'today_visitors' in selected_widgets %}checked{% endif %}>
+                    <span class="ms-2 fw-semibold">Today's Visitors</span>
+                </label>
+            </div>
+
+            <!-- Today's Checked In -->
+            <div class="col-md-6 col-lg-4">
+                <label class="border rounded p-3 w-100">
+                    <input type="checkbox"
+                           class="form-check-input widgetPermission"
+                           name="widget_permissions"
+                           value="today_checked_in"
+                           {% if 'today_checked_in' in selected_widgets %}checked{% endif %}>
+                    <span class="ms-2 fw-semibold">Today's Checked In</span>
+                </label>
+            </div>
+
+            <!-- Today's Checked Out -->
+            <div class="col-md-6 col-lg-4">
+                <label class="border rounded p-3 w-100">
+                    <input type="checkbox"
+                           class="form-check-input widgetPermission"
+                           name="widget_permissions"
+                           value="today_checked_out"
+                           {% if 'today_checked_out' in selected_widgets %}checked{% endif %}>
+                    <span class="ms-2 fw-semibold">Today's Checked Out</span>
+                </label>
+            </div>
+
+        </div>
+    </div>
+</div> {% endcomment %}
 
         <div class="d-flex justify-content-end gap-2 mb-4">
             <a href="{% url 'gatekeeper_permissions' %}"
