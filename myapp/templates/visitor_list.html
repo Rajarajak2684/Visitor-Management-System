@@ -1,4 +1,3 @@
-
 {% extends 'base.html' %}
 
 {% block title %}Visitor List{% endblock %}
@@ -145,12 +144,13 @@
         </div>
 
         <select id="statusFilter" class="form-select">
-    <option value="">All Status</option>
-    <option value="inside">Checked In</option>
-    <option value="checked out">Checked Out</option>
-    <option value="rejected">Rejected</option>
-    <option value="pending">Waiting for Approval</option>
-</select>
+            <option value="">All Status</option>
+            <option value="waiting">Waiting for Approval</option>
+            <option value="pending">Pending (Approved)</option>
+            <option value="inside">Checked In</option>
+            <option value="checked out">Checked Out</option>
+            <option value="rejected">Rejected</option>
+        </select>
 
         <input type="date"
                class="form-control"
@@ -166,8 +166,9 @@
             <thead>
                 <tr>
                     <th>Visitor Name</th>
-                    <th>Entry Time</th>
-                    <th>Exit Time</th>
+                    <th>Checked In</th>
+                    <th>Checked Out</th>
+                    <th>Approved By</th>
                     <th>Status</th>
                     <th>Actions</th>
                 </tr>
@@ -189,12 +190,16 @@
                         </div>
                     </td>
 
-                    <!-- Entry Time -->
+                    <!-- Entry Time (Checked In) -->
                     <td>
-                        {{ visitor.entry_time|time:"h:i A" }}
+                        {% if visitor.status == 'Inside' or visitor.status == 'Checked Out' %}
+                            {{ visitor.entry_time|time:"h:i A" }}
+                        {% else %}
+                            --
+                        {% endif %}
                     </td>
 
-                    <!-- Exit Time -->
+                    <!-- Exit Time (Checked Out) -->
                     <td>
                         {% if visitor.exit_time %}
                             {{ visitor.exit_time|time:"h:i A" }}
@@ -203,10 +208,21 @@
                         {% endif %}
                     </td>
 
-                    <!-- Status -->
-                                        
+                    <!-- Approved By -->
                     <td>
+                        {% if visitor.approved_by %}
+                            <span class="badge bg-primary-subtle text-primary">
+                                <i class="fa-solid fa-user-check me-1"></i>{{ visitor.approved_by }}
+                            </span>
+                        {% elif visitor.approval_status == 'Rejected' %}
+                            <span class="text-danger small">Rejected</span>
+                        {% else %}
+                            <span class="text-muted">--</span>
+                        {% endif %}
+                    </td>
 
+                    <!-- Status -->
+                    <td>
                         {% if visitor.approval_status == 'Rejected' %}
 
                             <span class="visitor-status rejected">
@@ -217,6 +233,12 @@
 
                             <span class="visitor-status pending">
                                 Waiting for Approval
+                            </span>
+
+                        {% elif visitor.status == 'Pending' %}
+
+                            <span class="visitor-status pending">
+                                Pending
                             </span>
 
                         {% elif visitor.status == 'Inside' %}
@@ -238,14 +260,25 @@
                             </span>
 
                         {% endif %}
-
                     </td>
 
                     <!-- Actions -->
                     <td>
                         <div class="d-flex gap-2">
 
-                            {% if visitor.approval_status == 'Approved' and visitor.status == 'Inside' %}
+                            {% if visitor.approval_status == 'Approved' and visitor.status == 'Pending' %}
+
+                                <form method="POST"
+                                      action="{% url 'mark_in_visitor' visitor.id %}">
+                                    {% csrf_token %}
+
+                                    <button type="submit"
+                                            class="btn btn-sm btn-success">
+                                        Mark In
+                                    </button>
+                                </form>
+
+                            {% elif visitor.approval_status == 'Approved' and visitor.status == 'Inside' %}
 
                                 <form method="POST"
                                       action="{% url 'mark_out_visitor' visitor.id %}">
@@ -272,7 +305,7 @@
                 {% empty %}
 
                 <tr>
-                    <td colspan="5" class="text-center">
+                    <td colspan="6" class="text-center">
                         No visitors found.
                     </td>
                 </tr>
@@ -344,11 +377,17 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             else if (status === 'rejected') {
-                statusMatch = row.dataset.approval === 'rejected';
+                statusMatch = approval === 'rejected';
+            }
+
+            else if (status === 'waiting') {
+                statusMatch = approval === 'pending';
             }
 
             else if (status === 'pending') {
-                statusMatch = approval === 'pending';
+                statusMatch =
+                    approval === 'approved' &&
+                    rowStatus === 'pending';
             }
 
             const showRow =

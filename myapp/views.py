@@ -139,39 +139,43 @@ from django.shortcuts import render, redirect
 from django.contrib import messages
 from .models import Gatekeeper
 
-
+from django.db.models import Q
 def login_view(request):
 
     # Already logged in Admin
     if request.session.get('superadmin_logged_in'):
         return redirect('dashboard_page')
 
-    # Already logged in Gatekeeper
+    # Already logged in Gatekeeper or Department Head
     if request.user.is_authenticated:
         if hasattr(request.user, 'gatekeeper_profile'):
             return redirect('gatekeeper_dashboard')
+        if hasattr(request.user, 'department_head_profile'):
+            return redirect('hod_dashboard')
 
     if request.method == "POST":
 
-        email = request.POST.get('username', '').strip()
+        identifier = request.POST.get('username', '').strip()
         password = request.POST.get('password', '')
         remember_me = request.POST.get('remember_me')
 
-        if not email or not password:
+        if not identifier or not password:
             messages.error(request, "Please fill all fields.")
             return render(request, 'login.html')
 
         # =================================
         # 1. ADMIN LOGIN (DJANGO USER MODEL)
         # =================================
-
         admin_user = User.objects.filter(
-            email__iexact=email,
+            Q(email__iexact=identifier) | Q(username__iexact=identifier),
             is_staff=True
         ).first()
 
-        if admin_user and not hasattr(admin_user, 'gatekeeper_profile'):
-
+        if (
+            admin_user
+            and not hasattr(admin_user, 'gatekeeper_profile')
+            and not hasattr(admin_user, 'department_head_profile')
+        ):
             user = authenticate(
                 request,
                 username=admin_user.username,
@@ -184,66 +188,64 @@ def login_view(request):
 
             login(request, user)
             request.session['superadmin_logged_in'] = True
-
-            if remember_me:
-                request.session.set_expiry(1209600)
-            else:
-                request.session.set_expiry(0)
+            request.session.set_expiry(1209600 if remember_me else 604800)
 
             return redirect('dashboard_page')
 
         # =================================
-        # 2. GATEKEEPER LOGIN
+        # 2. GATEKEEPER / DEPARTMENT HEAD LOGIN
         # =================================
-
-        try:
-            gatekeeper_user = User.objects.get(
-                email__iexact=email
-            )
-
-        except User.DoesNotExist:
-            messages.error(request, "Email does not exist.")
-            return render(request, 'login.html')
-
-        user = authenticate(
-            request,
-            username=gatekeeper_user.username,
-            password=password
+        matched_users = User.objects.filter(
+            Q(username__iexact=identifier) | Q(email__iexact=identifier)
         )
 
-        if user is None:
+        if not matched_users.exists():
+            messages.error(request, "Username or Email does not exist.")
+            return render(request, 'login.html')
+
+        authenticated_user = None
+        for candidate in matched_users:
+            auth_check = authenticate(
+                request,
+                username=candidate.username,
+                password=password
+            )
+            if auth_check is not None:
+                authenticated_user = auth_check
+                break
+
+        if authenticated_user is None:
             messages.error(request, "Incorrect password.")
             return render(request, 'login.html')
 
-        try:
-            gatekeeper = user.gatekeeper_profile
+        # Check Department Head Profile
+        if hasattr(authenticated_user, 'department_head_profile'):
+            hod = authenticated_user.department_head_profile
+            if hod.status != 'Active':
+                messages.error(request, f"Your HOD account is {hod.status}. Contact Admin.")
+                return render(request, 'login.html')
 
-        except Gatekeeper.DoesNotExist:
-            messages.error(request, "Gatekeeper profile not found.")
-            return render(request, 'login.html')
+            request.session.pop('superadmin_logged_in', None)
+            login(request, authenticated_user)
+            request.session.set_expiry(1209600 if remember_me else 604800)
+            return redirect('hod_dashboard')
 
-        if gatekeeper.status != 'Active':
-            messages.error(
-                request,
-                f"Your account is {gatekeeper.status}. Contact Admin."
-            )
-            return render(request, 'login.html')
+        # Check Gatekeeper Profile
+        if hasattr(authenticated_user, 'gatekeeper_profile'):
+            gatekeeper = authenticated_user.gatekeeper_profile
+            if gatekeeper.status != 'Active':
+                messages.error(request, f"Your account is {gatekeeper.status}. Contact Admin.")
+                return render(request, 'login.html')
 
-        # Gatekeeper Login Successful
-        request.session.pop('superadmin_logged_in', None)
+            request.session.pop('superadmin_logged_in', None)
+            login(request, authenticated_user)
+            request.session.set_expiry(1209600 if remember_me else 604800)
+            return redirect('gatekeeper_dashboard')
 
-        login(request, user)
-
-        if remember_me:
-            request.session.set_expiry(1209600)
-        else:
-            request.session.set_expiry(0)
-
-        return redirect('gatekeeper_dashboard')
+        messages.error(request, "No active role profile found for this account.")
+        return render(request, 'login.html')
 
     return render(request, 'login.html')
-
-
 
 
 
@@ -549,7 +551,7 @@ def admin_dashboard_view(request):
     recent_visitors = visitors.select_related(
         'visitor_type',
         'employee'
-    ).order_by('-visit_date', '-entry_time')[:8]
+    ).order_by('-visit_date', '-entry_time')[:5]
 
     context = {
 
@@ -610,34 +612,23 @@ def visitor_list(request):
 
     all_visitors = Visitor.objects.select_related(
         'visitor_type',
-        'employee'
+        'employee',
+        'employee__department'
     ).all()
 
-    status_filter = request.GET.get('status', '').strip()
+    status_filter = request.GET.get('status', '').strip().lower()
 
     visitors = all_visitors
-
     if status_filter == 'inside':
-        visitors = visitors.filter(
-            status='Inside',
-            approval_status='Approved'
-        )
-
+        visitors = visitors.filter(status='Inside', approval_status='Approved')
     elif status_filter == 'checked out':
-        visitors = visitors.filter(
-            status='Checked Out',
-            approval_status='Approved'
-        )
-
+        visitors = visitors.filter(status='Checked Out', approval_status='Approved')
     elif status_filter == 'rejected':
-        visitors = visitors.filter(
-            approval_status='Rejected'
-        )
-
+        visitors = visitors.filter(approval_status='Rejected')
+    elif status_filter == 'waiting':
+        visitors = visitors.filter(approval_status='Pending')
     elif status_filter == 'pending':
-        visitors = visitors.filter(
-            approval_status='Pending'
-        )
+        visitors = visitors.filter(approval_status='Approved', status='Pending')
 
     # Statistics
     inside_visitors = all_visitors.filter(
@@ -654,8 +645,13 @@ def visitor_list(request):
         approval_status='Rejected'
     ).count()
 
-    pending_visitors = all_visitors.filter(
+    waiting_approval_visitors = all_visitors.filter(
         approval_status='Pending'
+    ).count()
+
+    pending_checkin_visitors = all_visitors.filter(
+        approval_status='Approved',
+        status='Pending'
     ).count()
 
     context = {
@@ -663,12 +659,29 @@ def visitor_list(request):
         'inside_visitors': inside_visitors,
         'checked_out_visitors': checked_out_visitors,
         'rejected_visitors': rejected_visitors,
-        'pending_visitors': pending_visitors,
+        'waiting_approval_visitors': waiting_approval_visitors,
+        'pending_checkin_visitors': pending_checkin_visitors,
+        'pending_visitors': waiting_approval_visitors,  # backward compatibility
         'selected_status': status_filter,
     }
 
     return render(request, 'visitor_list.html', context)
 
+@login_required(login_url='login_page')
+@require_POST
+def mark_hod_notifications_read(request):
+
+    try:
+        hod = request.user.department_head_profile
+        HODNotification.objects.filter(
+            department_head=hod,
+            is_read=False
+        ).update(is_read=True)
+    except DepartmentHead.DoesNotExist:
+        pass
+
+    next_url = request.POST.get('next') or 'hod_dashboard'
+    return redirect(next_url)
 
 @module_permission_required('add_visitor')
 def add_visitor(request):
@@ -699,14 +712,18 @@ def add_visitor(request):
             if default_status not in ["Inside", "Checked Out"]:
                 default_status = "Inside"
 
-            # Gatekeeper request: wait for approval
+            # Admin vs Gatekeeper initial status & approved_by
             if is_admin:
+                admin_profile = AdminProfile.objects.filter(pk=1).first()
+                admin_name = admin_profile.name if admin_profile else "Administrator"
                 approval_status = "Approved"
                 visitor_status = default_status
+                approved_by = f"{admin_name} (Admin)"
                 approved_at = timezone.now()
             else:
                 approval_status = "Pending"
-                visitor_status = "Checked Out"
+                visitor_status = "Waiting for Approval"
+                approved_by = None
                 approved_at = None
 
             visitor = Visitor.objects.create(
@@ -725,21 +742,39 @@ def add_visitor(request):
                 vehicle_number=vehicle_number or None,
                 status=visitor_status,
                 approval_status=approval_status,
+                approved_by=approved_by,
                 approved_at=approved_at
             )
 
-            # Admin notification
+            # Admin & HOD notification when Gatekeeper creates visitor entry
             if not is_admin:
                 AdminNotification.objects.create(
                     title="Visitor Approval Required",
                     message=(
-                        f"{visitor.visitor_name} is waiting for Admin approval."
+                        f"{visitor.visitor_name} is waiting to meet "
+                        f"{visitor.employee.employee_name} ({visitor.employee.department.department_name})."
                     )
                 )
 
+                # Check if employee's department has an active HOD
+                dept_hod = DepartmentHead.objects.filter(
+                    department=visitor.employee.department,
+                    status='Active'
+                ).first()
+
+                if dept_hod:
+                    HODNotification.objects.create(
+                        department_head=dept_hod,
+                        title="New Visitor Approval Request",
+                        message=(
+                            f"{visitor.visitor_name} ({visitor.purpose}) is waiting at the gate "
+                            f"to meet {visitor.employee.employee_name}."
+                        )
+                    )
+
                 messages.success(
                     request,
-                    "Visitor request submitted. Waiting for Admin approval."
+                    "Visitor request submitted. Sent to Admin and Department Head for approval."
                 )
 
             else:
@@ -786,7 +821,6 @@ def add_visitor(request):
     }
 
     return render(request, 'add_visitor.html', context)
-
 # ==================================
 # PENDING VISITOR APPROVAL LIST
 # ==================================
@@ -828,15 +862,15 @@ def approve_visitor(request, visitor_id):
             approval_status='Pending'
         )
 
+        admin_profile = AdminProfile.objects.filter(pk=1).first()
+        admin_name = admin_profile.name if admin_profile else "Administrator"
+
         visitor.approval_status = 'Approved'
+        visitor.approved_by = f"{admin_name} (Admin)"
         visitor.approved_at = timezone.now()
 
-        # Actual check-in only after approval
-        visitor.status = 'Inside'
-        visitor.entry_time = timezone.localtime().time().replace(
-            microsecond=0
-        )
-
+        # Approve hone ke baad status 'Pending' rahega jab tak Gatekeeper Mark In na kare
+        visitor.status = 'Pending'
         visitor.save()
 
         settings_obj = SystemSettings.objects.filter(pk=1).first()
@@ -844,16 +878,15 @@ def approve_visitor(request, visitor_id):
         if settings_obj and settings_obj.notify_checkin:
             AdminNotification.objects.create(
                 title="Visitor Approved",
-                message=f"{visitor.visitor_name} has been approved and checked in."
+                message=f"{visitor.visitor_name} has been approved by {admin_name}. Waiting for gate check-in."
             )
 
         messages.success(
             request,
-            f"{visitor.visitor_name} approved successfully!"
+            f"{visitor.visitor_name} approved! Gatekeeper can now Mark In."
         )
 
     return redirect('pending_visitor_approvals')
-
 
 # ==================================
 # REJECT VISITOR
@@ -965,94 +998,314 @@ def delete_visitor(request, visitor_id):
 @module_permission_required('employees')
 def employee_view(request):
 
-    # ADD EMPLOYEE
     if request.method == 'POST':
 
         action = request.POST.get('action')
 
+        # ==============================
+        # ADD EMPLOYEE
+        # ==============================
         if action == 'add':
 
-            employee_id = request.POST.get('employee_id')
-            email = request.POST.get('email')
+            employee_id = request.POST.get('employee_id', '').strip()
+            email = request.POST.get('email', '').strip().lower()
+            department_id = request.POST.get('department')
+            designation_id = request.POST.get('designation')
+            status = request.POST.get('status', 'Active')
+
+            designation_obj = Designation.objects.filter(id=designation_id).first()
+            desig_lower = designation_obj.designation_name.lower() if designation_obj else ''
+
+            is_gatekeeper = 'gatekeeper' in desig_lower
+            is_hod = ('department head' in desig_lower) or ('hod' in desig_lower)
 
             if Employee.objects.filter(employee_id=employee_id).exists():
                 messages.error(request, 'Employee ID already exists.')
+                return redirect('employee_list')
 
-            elif Employee.objects.filter(email=email).exists():
+            if Employee.objects.filter(email=email).exists():
                 messages.error(request, 'Email already exists.')
+                return redirect('employee_list')
 
-            else:
+            if is_hod and DepartmentHead.objects.filter(department_id=department_id, status='Active').exists():
+                messages.error(request, 'This department already has an active Department Head.')
+                return redirect('employee_list')
 
-                Employee.objects.create(
-                    employee_name=request.POST.get('employee_name'),
-                    employee_id=employee_id,
-                    email=email,
-                    mobile=request.POST.get('mobile'),
-                    department_id=request.POST.get('department'),
-                    designation_id=request.POST.get('designation'),
-                    joining_date=request.POST.get('joining_date'),
-                    status=request.POST.get('status'),
-                    address=request.POST.get('address'),
-                    photo=request.FILES.get('photo')
-                )
+            if is_gatekeeper or is_hod:
+                username = request.POST.get('username', '').strip()
+                password = request.POST.get('password', '')
+                confirm_password = request.POST.get('confirm_password', '')
 
-                messages.success(request, 'Employee added successfully.')
+                if not username or not password or not confirm_password:
+                    messages.error(request, 'Username and password are required for this designation.')
+                    return redirect('employee_list')
 
+                if password != confirm_password:
+                    messages.error(request, 'Passwords do not match.')
+                    return redirect('employee_list')
+
+                if len(password) < 8:
+                    messages.error(request, 'Password must be at least 8 characters.')
+                    return redirect('employee_list')
+
+                if User.objects.filter(username__iexact=username).exists():
+                    messages.error(request, 'Username already exists.')
+                    return redirect('employee_list')
+
+                if User.objects.filter(email__iexact=email).exists():
+                    messages.error(request, 'Email is already linked to another login account.')
+                    return redirect('employee_list')
+
+            employee = Employee.objects.create(
+                employee_name=request.POST.get('employee_name', '').strip(),
+                employee_id=employee_id,
+                email=email,
+                mobile=request.POST.get('mobile', '').strip(),
+                department_id=department_id,
+                designation_id=designation_id,
+                joining_date=request.POST.get('joining_date'),
+                status=status,
+                address=request.POST.get('address'),
+                photo=request.FILES.get('photo')
+            )
+
+            if is_gatekeeper:
+                assigned_gate = request.POST.get('assigned_gate', 'Main Gate').strip()
+                shift = request.POST.get('shift', 'Morning')
+                gender = request.POST.get('gender', 'Male')
+                try:
+                    user = User.objects.create_user(
+                        username=username,
+                        email=email,
+                        password=password
+                    )
+                    Gatekeeper.objects.create(
+                        user=user,
+                        employee_profile=employee,
+                        name=employee.employee_name,
+                        employee_id=employee.employee_id,
+                        mobile=employee.mobile,
+                        email=employee.email,
+                        gender=gender,
+                        assigned_gate=assigned_gate or 'Main Gate',
+                        shift=shift,
+                        joining_date=employee.joining_date,
+                        address=employee.address,
+                        status=employee.status,
+                        photo=employee.photo
+                    )
+                except Exception:
+                    employee.delete()
+                    if 'user' in locals() and user.pk:
+                        user.delete()
+                    messages.error(request, 'Unable to create Gatekeeper login account.')
+                    return redirect('employee_list')
+
+            elif is_hod:
+                try:
+                    user = User.objects.create_user(
+                        username=username,
+                        email=email,
+                        password=password
+                    )
+                    DepartmentHead.objects.update_or_create(
+                        department_id=department_id,
+                        defaults={
+                            'user': user,
+                            'employee': employee,
+                            'status': employee.status,
+                        }
+                    )
+                except Exception:
+                    employee.delete()
+                    if 'user' in locals() and user.pk:
+                        user.delete()
+                    messages.error(request, 'Unable to create Department Head login account.')
+                    return redirect('employee_list')
+
+            messages.success(request, 'Employee added successfully.')
+
+        # ==============================
         # EDIT EMPLOYEE
+        # ==============================
         elif action == 'edit':
 
-            employee_id = request.POST.get('employee_pk')
-            employee = get_object_or_404(Employee, id=employee_id)
+            employee_pk = request.POST.get('employee_pk')
+            employee = get_object_or_404(Employee, id=employee_pk)
 
-            new_emp_id = request.POST.get('employee_id')
-            new_email = request.POST.get('email')
+            new_emp_id = request.POST.get('employee_id', '').strip()
+            new_email = request.POST.get('email', '').strip().lower()
+            department_id = request.POST.get('department')
+            designation_id = request.POST.get('designation')
+            status = request.POST.get('status', 'Active')
 
-            if Employee.objects.filter(
-                employee_id=new_emp_id
-            ).exclude(id=employee.id).exists():
+            designation_obj = Designation.objects.filter(id=designation_id).first()
+            desig_lower = designation_obj.designation_name.lower() if designation_obj else ''
 
+            is_gatekeeper = 'gatekeeper' in desig_lower
+            is_hod = ('department head' in desig_lower) or ('hod' in desig_lower)
+
+            if Employee.objects.filter(employee_id=new_emp_id).exclude(id=employee.id).exists():
                 messages.error(request, 'Employee ID already exists.')
+                return redirect('employee_list')
 
-            elif Employee.objects.filter(
-                email=new_email
-            ).exclude(id=employee.id).exists():
-
+            if Employee.objects.filter(email=new_email).exclude(id=employee.id).exists():
                 messages.error(request, 'Email already exists.')
+                return redirect('employee_list')
 
-            else:
+            if is_hod and DepartmentHead.objects.filter(department_id=department_id, status='Active').exclude(employee=employee).exists():
+                messages.error(request, 'This department already has another active Department Head.')
+                return redirect('employee_list')
 
-                employee.employee_name = request.POST.get('employee_name')
-                employee.employee_id = new_emp_id
-                employee.email = new_email
-                employee.mobile = request.POST.get('mobile')
-                employee.department_id = request.POST.get('department')
-                employee.designation_id = request.POST.get('designation')
-                employee.joining_date = request.POST.get('joining_date')
-                employee.status = request.POST.get('status')
-                employee.address = request.POST.get('address')
+            gk_profile = getattr(employee, 'gatekeeper_account', None)
+            hod_profile = employee.headed_departments.first()
 
-                if request.FILES.get('photo'):
-                    employee.photo = request.FILES.get('photo')
+            if is_gatekeeper or is_hod:
+                username = request.POST.get('username', '').strip()
+                new_password = request.POST.get('password', '')
+                confirm_password = request.POST.get('confirm_password', '')
 
-                employee.save()
+                if not username:
+                    messages.error(request, 'Username is required for this designation.')
+                    return redirect('employee_list')
 
-                messages.success(request, 'Employee updated successfully.'  )
+                existing_user = None
+                if is_gatekeeper and gk_profile and gk_profile.user:
+                    existing_user = gk_profile.user
+                elif is_hod and hod_profile and hod_profile.user:
+                    existing_user = hod_profile.user
 
+                existing_user_id = existing_user.id if existing_user else None
+
+                if User.objects.filter(username__iexact=username).exclude(id=existing_user_id).exists():
+                    messages.error(request, 'Username already exists.')
+                    return redirect('employee_list')
+
+                if not existing_user and (not new_password or not confirm_password):
+                    messages.error(request, 'Password is required when assigning this designation.')
+                    return redirect('employee_list')
+
+                if new_password or confirm_password:
+                    if new_password != confirm_password:
+                        messages.error(request, 'Passwords do not match.')
+                        return redirect('employee_list')
+                    if len(new_password) < 8:
+                        messages.error(request, 'Password must be at least 8 characters.')
+                        return redirect('employee_list')
+
+            employee.employee_name = request.POST.get('employee_name', '').strip()
+            employee.employee_id = new_emp_id
+            employee.email = new_email
+            employee.mobile = request.POST.get('mobile', '').strip()
+            employee.department_id = department_id
+            employee.designation_id = designation_id
+            employee.joining_date = request.POST.get('joining_date')
+            employee.status = status
+            employee.address = request.POST.get('address')
+
+            if request.FILES.get('photo'):
+                employee.photo = request.FILES.get('photo')
+
+            employee.save()
+
+            if is_gatekeeper:
+                assigned_gate = request.POST.get('assigned_gate', 'Main Gate').strip()
+                shift = request.POST.get('shift', 'Morning')
+                gender = request.POST.get('gender', 'Male')
+
+                if gk_profile and gk_profile.user:
+                    user = gk_profile.user
+                    user.username = username
+                    user.email = new_email
+                    if new_password:
+                        user.set_password(new_password)
+                    user.save()
+                else:
+                    user = User.objects.create_user(
+                        username=username,
+                        email=new_email,
+                        password=new_password
+                    )
+
+                Gatekeeper.objects.update_or_create(
+                    employee_profile=employee,
+                    defaults={
+                        'user': user,
+                        'name': employee.employee_name,
+                        'employee_id': employee.employee_id,
+                        'mobile': employee.mobile,
+                        'email': employee.email,
+                        'gender': gender,
+                        'assigned_gate': assigned_gate or 'Main Gate',
+                        'shift': shift,
+                        'joining_date': employee.joining_date,
+                        'address': employee.address,
+                        'status': employee.status,
+                        'photo': employee.photo,
+                    }
+                )
+            elif gk_profile:
+                gk_profile.status = 'Inactive'
+                gk_profile.save(update_fields=['status'])
+
+            if is_hod:
+                if hod_profile and hod_profile.user:
+                    user = hod_profile.user
+                    user.username = username
+                    user.email = new_email
+                    if new_password:
+                        user.set_password(new_password)
+                    user.save()
+                else:
+                    user = User.objects.create_user(
+                        username=username,
+                        email=new_email,
+                        password=new_password
+                    )
+
+                # Agar department change hua hai toh purana HOD record clean karein
+                DepartmentHead.objects.filter(employee=employee).exclude(department_id=department_id).delete()
+
+                DepartmentHead.objects.update_or_create(
+                    department_id=department_id,
+                    defaults={
+                        'user': user,
+                        'employee': employee,
+                        'status': employee.status,
+                    }
+                )
+            elif hod_profile:
+                hod_profile.status = 'Inactive'
+                hod_profile.save(update_fields=['status'])
+
+            messages.success(request, 'Employee updated successfully.')
+
+        # ==============================
         # DELETE EMPLOYEE
+        # ==============================
         elif action == 'delete':
 
-            employee_id = request.POST.get('employee_pk')
-            employee = get_object_or_404(Employee, id=employee_id)
+            employee_pk = request.POST.get('employee_pk')
+            employee = get_object_or_404(Employee, id=employee_pk)
+
+            gk_profile = getattr(employee, 'gatekeeper_account', None)
+            if gk_profile and gk_profile.user:
+                gk_profile.user.delete()
+
+            hod_profile = employee.headed_departments.first()
+            if hod_profile and hod_profile.user:
+                hod_profile.user.delete()
 
             employee.delete()
-
             messages.success(request, 'Employee deleted successfully.')
 
         return redirect('employee_list')
 
     # EMPLOYEE LIST
     employees = Employee.objects.select_related(
-        'department', 'designation'
+        'department', 'designation', 'gatekeeper_account', 'gatekeeper_account__user'
+    ).prefetch_related(
+        'headed_departments__department', 'headed_departments__user'
     ).all()
 
     departments = Department.objects.filter(status='Active')
@@ -1062,7 +1315,6 @@ def employee_view(request):
         'employees': employees,
         'departments': departments,
         'designations': designations,
-
         'total_employees': employees.count(),
         'active_employees': employees.filter(status='Active').count(),
         'inactive_employees': employees.filter(status='Inactive').count(),
@@ -2434,20 +2686,16 @@ def gatekeeper_permissions_view(request):
         'visitor_types',
         'add_visitor',
         'visitor_list',
-        'gatekeepers',
+        'create_pass',
         'reports',
         'settings',
     ]
 
-    allowed_widgets = [
-        'today_visitors',
-        'today_checked_in',
-        'today_checked_out',
-    ]
+    
 
     selected_gatekeeper = None
     selected_permissions = []
-    selected_widgets = []
+    
 
     if request.method == 'POST':
 
@@ -2467,16 +2715,13 @@ def gatekeeper_permissions_view(request):
             if item in allowed_modules
         ]
 
-        selected_widgets = [
-            item for item in request.POST.getlist('widget_permissions')
-            if item in allowed_widgets
-        ]
+        
 
         GatekeeperPermission.objects.update_or_create(
             gatekeeper_id=selected_gatekeeper.id,
             defaults={
                 'sidebar_permissions': selected_permissions,
-                'widget_permissions': selected_widgets,
+                
             }
         )
 
@@ -2502,13 +2747,13 @@ def gatekeeper_permissions_view(request):
 
         if permission:
             selected_permissions = permission.sidebar_permissions
-            selected_widgets = permission.widget_permissions
+           
 
     context = {
         'gatekeepers': gatekeepers,
         'selected_gatekeeper': selected_gatekeeper,
         'selected_permissions': selected_permissions,
-        'selected_widgets': selected_widgets,
+        
     }
 
     return render(
@@ -2918,3 +3163,831 @@ def reset_password_view(request, uidb64, token):
     return render(request, 'reset_password.html')
 
 
+@module_permission_required('create_pass')
+def create_pass_view(request):
+
+    generated_pass = None
+    edit_pass = None
+    settings_obj = SystemSettings.objects.filter(pk=1).first()
+
+    if request.method == 'POST':
+        pass_id = request.POST.get('pass_id')
+        full_name = request.POST.get('full_name', '').strip()
+        mobile = request.POST.get('mobile', '').strip()
+        email = request.POST.get('email', '').strip()
+        pass_type = request.POST.get('pass_type', 'Internship')
+        organization = request.POST.get('organization', '').strip()
+        department_id = request.POST.get('department') or None
+        mentor_id = request.POST.get('mentor_or_host') or None
+        valid_from_str = request.POST.get('valid_from', '').strip()
+        valid_to_str = request.POST.get('valid_to', '').strip()
+        purpose = request.POST.get('purpose', '').strip()
+        photo = request.FILES.get('photo')
+
+        if pass_id:
+            edit_pass = VisitorPass.objects.filter(id=pass_id).first()
+
+        try:
+            valid_from_date = date.fromisoformat(valid_from_str) if valid_from_str else None
+            valid_to_date = date.fromisoformat(valid_to_str) if valid_to_str else None
+        except ValueError:
+            valid_from_date = None
+            valid_to_date = None
+
+        if not full_name or not mobile or not valid_from_date or not valid_to_date:
+            messages.error(request, 'Please fill all required fields with valid dates.')
+        elif valid_to_date < valid_from_date:
+            messages.error(request, 'Valid To date cannot be earlier than Valid From date.')
+        else:
+            # EDIT / RENEW EXISTING PASS
+            if pass_id:
+                vpass = get_object_or_404(VisitorPass, id=pass_id)
+                vpass.full_name = full_name
+                vpass.mobile = mobile
+                vpass.email = email or None
+                vpass.pass_type = pass_type
+                vpass.organization = organization or None
+                vpass.department_id = department_id
+                vpass.mentor_or_host_id = mentor_id
+                vpass.valid_from = valid_from_date
+                vpass.valid_until = valid_to_date
+                vpass.purpose = purpose or None
+                if photo:
+                    vpass.photo = photo
+                vpass.save()
+
+                generated_pass = vpass
+                edit_pass = None
+                messages.success(
+                    request,
+                    f'Pass {vpass.pass_number} updated / renewed successfully!'
+                )
+            # CREATE NEW PASS
+            else:
+                generated_pass = VisitorPass.objects.create(
+                    full_name=full_name,
+                    mobile=mobile,
+                    email=email or None,
+                    pass_type=pass_type,
+                    organization=organization or None,
+                    department_id=department_id,
+                    mentor_or_host_id=mentor_id,
+                    valid_from=valid_from_date,
+                    valid_until=valid_to_date,
+                    purpose=purpose or None,
+                    photo=photo
+                )
+                messages.success(
+                    request,
+                    f'Pass {generated_pass.pass_number} created successfully!'
+                )
+
+    # GET Request: Edit/Renew mode ya Preview mode check karein
+    edit_id = request.GET.get('edit_id')
+    if not edit_pass and edit_id:
+        edit_pass = VisitorPass.objects.select_related(
+            'department', 'mentor_or_host'
+        ).filter(id=edit_id).first()
+        if edit_pass and not generated_pass:
+            generated_pass = edit_pass
+
+    preview_id = request.GET.get('pass_id')
+    if not generated_pass and preview_id:
+        generated_pass = VisitorPass.objects.select_related(
+            'department', 'mentor_or_host'
+        ).filter(id=preview_id).first()
+
+    recent_passes = VisitorPass.objects.select_related(
+        'department', 'mentor_or_host'
+    ).all()
+
+    context = {
+        'generated_pass': generated_pass,
+        'edit_pass': edit_pass,
+        'recent_passes': recent_passes,
+        'departments': Department.objects.filter(status='Active'),
+        'employees': Employee.objects.filter(status='Active'),
+        'visitor_types': VisitorType.objects.filter(status='Active'),
+        'pass_types': VisitorPass.PASS_TYPE_CHOICES,
+        'company_name': settings_obj.company_name if settings_obj and settings_obj.company_name else 'VisitorDesk',
+        'today': timezone.localdate().isoformat(),
+    }
+
+    return render(request, 'create_pass.html', context)
+
+import os
+from reportlab.platypus import Image as RLImage
+
+
+@module_permission_required('create_pass')
+def download_pass_pdf(request, pass_id):
+
+    vpass = get_object_or_404(
+        VisitorPass.objects.select_related('department', 'mentor_or_host'),
+        id=pass_id
+    )
+    settings_obj = SystemSettings.objects.filter(pk=1).first()
+    company_name = (
+        settings_obj.company_name
+        if settings_obj and settings_obj.company_name
+        else 'VisitorDesk'
+    )
+
+    buffer = BytesIO()
+    # Portrait ID Badge Size (105mm x 148mm - A6)
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=(105 * mm, 148 * mm),
+        rightMargin=7 * mm,
+        leftMargin=7 * mm,
+        topMargin=6 * mm,
+        bottomMargin=6 * mm
+    )
+
+    styles = getSampleStyleSheet()
+
+    header_style = ParagraphStyle(
+        'PassHeader',
+        parent=styles['Title'],
+        fontSize=12,
+        textColor=colors.white,
+        alignment=TA_CENTER,
+        spaceAfter=1
+    )
+    sub_style = ParagraphStyle(
+        'PassSub',
+        parent=styles['Normal'],
+        fontSize=7.5,
+        textColor=colors.HexColor('#DBEAFE'),
+        alignment=TA_CENTER
+    )
+    label_style = ParagraphStyle(
+        'PassLabel',
+        parent=styles['Normal'],
+        fontSize=7.5,
+        textColor=colors.HexColor('#64748B')
+    )
+    val_style = ParagraphStyle(
+        'PassVal',
+        parent=styles['Normal'],
+        fontSize=8.5,
+        fontName='Helvetica-Bold',
+        textColor=colors.HexColor('#0F172A')
+    )
+    photo_box_text = ParagraphStyle(
+        'PhotoBoxText',
+        parent=styles['Normal'],
+        fontSize=7,
+        leading=9,
+        textColor=colors.HexColor('#64748B'),
+        alignment=TA_CENTER
+    )
+
+    # Top Banner Table
+    banner = Table(
+        [[Paragraph(escape(company_name), header_style)],
+         [Paragraph(f"{escape(vpass.pass_type.upper())} PASS • {escape(vpass.pass_number)}", sub_style)]],
+        colWidths=[91 * mm]
+    )
+    banner.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#1D4ED8')),
+        ('TOPPADDING', (0, 0), (-1, 0), 6),
+        ('BOTTOMPADDING', (0, 1), (-1, 1), 6),
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+    ]))
+
+    # Photo Ya Empty Rectangle Box (24mm x 28mm)
+    photo_cell = None
+    if vpass.photo and getattr(vpass.photo, 'path', None) and os.path.exists(vpass.photo.path):
+        try:
+            photo_cell = RLImage(vpass.photo.path, width=22 * mm, height=26 * mm)
+        except Exception:
+            photo_cell = None
+
+    if photo_cell is None:
+        photo_cell = Paragraph('AFFIX<br/>PHOTO<br/>HERE', photo_box_text)
+
+    photo_box = Table([[photo_cell]], colWidths=[24 * mm], rowHeights=[28 * mm])
+    photo_box.setStyle(TableStyle([
+        ('BOX', (0, 0), (-1, -1), 1, colors.HexColor('#64748B')),
+        ('LINEABOVE', (0, 0), (-1, -1), 1, colors.HexColor('#64748B')),
+        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#F8FAFC')),
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 2),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 2),
+        ('TOPPADDING', (0, 0), (-1, -1), 2),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+    ]))
+
+    # Details Table
+    details = [
+        [Paragraph('Full Name', label_style), Paragraph(escape(vpass.full_name), val_style)],
+        [Paragraph('Mobile', label_style), Paragraph(escape(vpass.mobile), val_style)],
+        [Paragraph('College / Org', label_style), Paragraph(escape(vpass.organization or '--'), val_style)],
+        [Paragraph('Department', label_style), Paragraph(escape(vpass.department.department_name if vpass.department else '--'), val_style)],
+        [Paragraph('Mentor / Host', label_style), Paragraph(escape(vpass.mentor_or_host.employee_name if vpass.mentor_or_host else '--'), val_style)],
+        [Paragraph('Valid From', label_style), Paragraph(vpass.valid_from.strftime('%d %b %Y'), val_style)],
+        [Paragraph('Valid Until', label_style), Paragraph(vpass.valid_until.strftime('%d %b %Y'), val_style)],
+    ]
+
+    info_table = Table(details, colWidths=[29 * mm, 62 * mm])
+    info_table.setStyle(TableStyle([
+        ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#CBD5E1')),
+        ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#F8FAFC')),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ('LEFTPADDING', (0, 0), (-1, -1), 5),
+    ]))
+
+    footer_note = ParagraphStyle(
+        'FooterNote',
+        parent=styles['Normal'],
+        fontSize=6.8,
+        textColor=colors.HexColor('#64748B'),
+        alignment=TA_CENTER
+    )
+
+    elements = [
+        banner,
+        Spacer(1, 3.5 * mm),
+        photo_box,
+        Spacer(1, 3.5 * mm),
+        info_table,
+        Spacer(1, 4 * mm),
+        Paragraph('Please wear this pass visibly inside the premises.<br/>Return to Reception / Gate upon completion.', footer_note)
+    ]
+
+    doc.build(elements)
+    pdf = buffer.getvalue()
+    buffer.close()
+
+    response = HttpResponse(pdf, content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="{vpass.pass_number}_{vpass.full_name}.pdf"'
+    return response
+
+@module_permission_required('create_pass')
+def export_passes(request, file_format):
+
+    passes = VisitorPass.objects.select_related(
+        'department',
+        'mentor_or_host'
+    ).order_by('-created_at')
+
+    search_query = request.GET.get('q', '').strip()
+    category_filter = request.GET.get('category', '').strip()
+    department_filter = request.GET.get('department', '').strip()
+
+    if search_query:
+        passes = passes.filter(
+            Q(pass_number__icontains=search_query) |
+            Q(full_name__icontains=search_query) |
+            Q(mobile__icontains=search_query) |
+            Q(organization__icontains=search_query)
+        )
+
+    if category_filter:
+        passes = passes.filter(pass_type=category_filter)
+
+    if department_filter:
+        passes = passes.filter(department_id=department_filter)
+
+    headers = [
+        'Pass No.',
+        'Full Name',
+        'Mobile',
+        'Email',
+        'Category',
+        'College / Org',
+        'Department',
+        'Mentor / Host',
+        'Valid From',
+        'Valid To',
+        'Purpose'
+    ]
+    
+
+    passes = VisitorPass.objects.select_related(
+        'department',
+        'mentor_or_host'
+    ).order_by('-created_at')
+
+    headers = [
+        'Pass No.',
+        'Full Name',
+        'Mobile',
+        'Email',
+        'Category',
+        'College / Org',
+        'Department',
+        'Mentor / Host',
+        'Valid From',
+        'Valid To',
+        'Purpose'
+    ]
+
+    rows = []
+    for item in passes:
+        rows.append([
+            item.pass_number,
+            item.full_name,
+            item.mobile,
+            item.email or '--',
+            item.pass_type,
+            item.organization or '--',
+            item.department.department_name if item.department else '--',
+            item.mentor_or_host.employee_name if item.mentor_or_host else '--',
+            item.valid_from.strftime('%d-%m-%Y'),
+            item.valid_until.strftime('%d-%m-%Y'),
+            item.purpose or '--'
+        ])
+
+    # ================= CSV EXPORT =================
+    if file_format == 'csv':
+        response = HttpResponse(content_type='text/csv; charset=utf-8')
+        response['Content-Disposition'] = 'attachment; filename="visitor_passes.csv"'
+        response.write('\ufeff')
+
+        writer = csv.writer(response)
+        writer.writerow(headers)
+        writer.writerows(rows)
+        return response
+
+    # ================= EXCEL EXPORT =================
+    elif file_format == 'excel':
+        workbook = Workbook()
+        worksheet = workbook.active
+        worksheet.title = 'Visitor Passes'
+
+        worksheet.append(headers)
+        for row in rows:
+            worksheet.append(row)
+
+        for cell in worksheet[1]:
+            cell.font = Font(bold=True, color='FFFFFF')
+            cell.fill = PatternFill(
+                start_color='1677D2',
+                end_color='1677D2',
+                fill_type='solid'
+            )
+            cell.alignment = Alignment(horizontal='center')
+
+        widths = [14, 22, 15, 26, 16, 24, 20, 22, 14, 14, 22]
+        for index, width in enumerate(widths, start=1):
+            worksheet.column_dimensions[
+                worksheet.cell(row=1, column=index).column_letter
+            ].width = width
+
+        worksheet.freeze_panes = 'A2'
+        worksheet.auto_filter.ref = worksheet.dimensions
+
+        response = HttpResponse(
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        )
+        response['Content-Disposition'] = 'attachment; filename="visitor_passes.xlsx"'
+        workbook.save(response)
+        return response
+
+    # ================= PDF EXPORT =================
+    elif file_format == 'pdf':
+        buffer = BytesIO()
+        document = SimpleDocTemplate(
+            buffer,
+            pagesize=landscape(A4),
+            rightMargin=15,
+            leftMargin=15,
+            topMargin=20,
+            bottomMargin=20
+        )
+
+        styles = getSampleStyleSheet()
+        title_style = ParagraphStyle(
+            'PassReportTitle',
+            parent=styles['Title'],
+            alignment=TA_CENTER,
+            textColor=colors.HexColor('#1677D2'),
+            fontSize=16,
+            spaceAfter=12
+        )
+        cell_style = ParagraphStyle(
+            'PassCellStyle',
+            parent=styles['BodyText'],
+            fontSize=7,
+            leading=9
+        )
+
+        elements = [
+            Paragraph('VisitorDesk - Generated Passes Report', title_style),
+            Spacer(1, 8)
+        ]
+
+        pdf_data = [headers]
+        for row in rows:
+            pdf_data.append([Paragraph(escape(str(val)), cell_style) for val in row])
+
+        table = Table(
+            pdf_data,
+            repeatRows=1,
+            colWidths=[55, 75, 60, 95, 60, 85, 70, 75, 55, 55, 80]
+        )
+
+        table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1677D2')),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 7),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('ROWBACKGROUNDS', (0, 1), (-1, -1), [
+                colors.white,
+                colors.HexColor('#F2F6FA')
+            ]),
+            ('TOPPADDING', (0, 0), (-1, -1), 6),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+        ]))
+
+        elements.append(table)
+        document.build(elements)
+
+        pdf = buffer.getvalue()
+        buffer.close()
+
+        response = HttpResponse(pdf, content_type='application/pdf')
+        response['Content-Disposition'] = 'attachment; filename="visitor_passes.pdf"'
+        return response
+
+    return HttpResponse('Invalid export format', status=400)
+
+@module_permission_required('department_heads')
+def department_head_view(request):
+
+    if request.method == 'POST':
+        action = request.POST.get('action')
+
+        # ==============================
+        # ADD / ASSIGN DEPARTMENT HEAD
+        # ==============================
+        if action == 'add':
+            department_id = request.POST.get('department')
+            employee_id = request.POST.get('employee')
+            username = request.POST.get('username', '').strip()
+            password = request.POST.get('password', '')
+            confirm_password = request.POST.get('confirm_password', '')
+            status = request.POST.get('status', 'Active')
+
+            if not department_id or not employee_id:
+                messages.error(request, 'Please select both Department and Employee.')
+                return redirect('department_heads_page')
+
+            if not username or not password or not confirm_password:
+                messages.error(request, 'Username and password are required for Department Head.')
+                return redirect('department_heads_page')
+
+            if password != confirm_password:
+                messages.error(request, 'Passwords do not match.')
+                return redirect('department_heads_page')
+
+            if len(password) < 8:
+                messages.error(request, 'Password must be at least 8 characters.')
+                return redirect('department_heads_page')
+
+            department = get_object_or_404(Department, id=department_id)
+            employee = get_object_or_404(Employee, id=employee_id)
+
+            if DepartmentHead.objects.filter(department=department).exists():
+                messages.error(
+                    request,
+                    f"'{department.department_name}' already has a Department Head assigned."
+                )
+                return redirect('department_heads_page')
+
+            if User.objects.filter(username__iexact=username).exists():
+                messages.error(request, 'Username already exists.')
+                return redirect('department_heads_page')
+
+            try:
+                user = User.objects.create_user(
+                    username=username,
+                    email=employee.email,
+                    password=password
+                )
+                DepartmentHead.objects.create(
+                    user=user,
+                    department=department,
+                    employee=employee,
+                    status=status if status in ['Active', 'Inactive'] else 'Active'
+                )
+                messages.success(
+                    request,
+                    f"{employee.employee_name} assigned as Head of {department.department_name} with login access!"
+                )
+            except Exception:
+                if 'user' in locals() and user.pk:
+                    user.delete()
+                messages.error(request, 'Unable to create Department Head login account.')
+
+        # ==============================
+        # EDIT DEPARTMENT HEAD
+        # ==============================
+        elif action == 'edit':
+            head_id = request.POST.get('head_id')
+            head_obj = get_object_or_404(DepartmentHead, id=head_id)
+
+            department_id = request.POST.get('department')
+            employee_id = request.POST.get('employee')
+            username = request.POST.get('username', '').strip()
+            new_password = request.POST.get('password', '')
+            confirm_password = request.POST.get('confirm_password', '')
+            status = request.POST.get('status', 'Active')
+
+            if not department_id or not employee_id or not username:
+                messages.error(request, 'Department, Employee, and Username are required.')
+                return redirect('department_heads_page')
+
+            department = get_object_or_404(Department, id=department_id)
+            employee = get_object_or_404(Employee, id=employee_id)
+
+            if DepartmentHead.objects.filter(department=department).exclude(id=head_obj.id).exists():
+                messages.error(
+                    request,
+                    f"'{department.department_name}' already has another Department Head assigned."
+                )
+                return redirect('department_heads_page')
+
+            existing_user_id = head_obj.user.id if head_obj.user else None
+            if User.objects.filter(username__iexact=username).exclude(id=existing_user_id).exists():
+                messages.error(request, 'Username already exists.')
+                return redirect('department_heads_page')
+
+            if not head_obj.user and (not new_password or not confirm_password):
+                messages.error(request, 'Password is required to create login account.')
+                return redirect('department_heads_page')
+
+            if new_password or confirm_password:
+                if new_password != confirm_password:
+                    messages.error(request, 'Passwords do not match.')
+                    return redirect('department_heads_page')
+                if len(new_password) < 8:
+                    messages.error(request, 'Password must be at least 8 characters.')
+                    return redirect('department_heads_page')
+
+            if head_obj.user:
+                user = head_obj.user
+                user.username = username
+                user.email = employee.email
+                if new_password:
+                    user.set_password(new_password)
+                user.save()
+            else:
+                user = User.objects.create_user(
+                    username=username,
+                    email=employee.email,
+                    password=new_password
+                )
+                head_obj.user = user
+
+            head_obj.department = department
+            head_obj.employee = employee
+            head_obj.status = status if status in ['Active', 'Inactive'] else 'Active'
+            head_obj.save()
+
+            messages.success(request, 'Department Head updated successfully!')
+
+        # ==============================
+        # DELETE / REMOVE DEPARTMENT HEAD
+        # ==============================
+        elif action == 'delete':
+            head_id = request.POST.get('head_id')
+            head_obj = get_object_or_404(DepartmentHead, id=head_id)
+            dept_name = head_obj.department.department_name
+
+            if head_obj.user:
+                head_obj.user.delete()
+            else:
+                head_obj.delete()
+
+            messages.success(request, f'Department Head removed from {dept_name}.')
+
+        return redirect('department_heads_page')
+
+    department_heads = DepartmentHead.objects.select_related(
+        'user',
+        'department',
+        'employee',
+        'employee__designation'
+    ).all()
+
+    assigned_dept_ids = department_heads.values_list('department_id', flat=True)
+    available_departments = Department.objects.filter(status='Active').exclude(id__in=assigned_dept_ids)
+    all_active_departments = Department.objects.filter(status='Active')
+    employees = Employee.objects.select_related('department', 'designation').filter(status='Active')
+
+    context = {
+        'department_heads': department_heads,
+        'available_departments': available_departments,
+        'all_active_departments': all_active_departments,
+        'employees': employees,
+        'total_heads': department_heads.count(),
+        'active_heads': department_heads.filter(status='Active').count(),
+        'unassigned_departments': available_departments.count(),
+    }
+
+    return render(request, 'department_heads.html', context)
+
+@login_required(login_url='login_page')
+def hod_dashboard_view(request):
+
+    try:
+        hod = request.user.department_head_profile
+    except DepartmentHead.DoesNotExist:
+        return redirect('login_page')
+
+    if hod.status != 'Active':
+        logout(request)
+        messages.error(request, 'Your HOD account is inactive.')
+        return redirect('login_page')
+
+    today = timezone.localdate()
+
+    # Sirf HOD ke department ke visitors
+    dept_visitors = Visitor.objects.filter(
+        employee__department=hod.department
+    ).select_related('visitor_type', 'employee').order_by('-visit_date', '-entry_time')
+
+    # Pending approvals (sirf wahi jo abhi tak Pending hain — Admin ne approve kar diya toh yahan se bhi hatt jayega)
+    pending_visitors = dept_visitors.filter(approval_status='Pending')
+
+    # HOD Notifications
+    hod_notifications = HODNotification.objects.filter(department_head=hod)[:10]
+    unread_hod_notifications = HODNotification.objects.filter(
+        department_head=hod,
+        is_read=False
+    ).count()
+
+    # HOD ke department ke active passes / interns
+    dept_passes = VisitorPass.objects.filter(
+        department=hod.department
+    ).select_related('mentor_or_host').order_by('-created_at')[:10]
+
+    dept_employees = Employee.objects.filter(
+        department=hod.department,
+        status='Active'
+    )
+
+    context = {
+        'hod': hod,
+        'total_visitors': dept_visitors.count(),
+        'today_visitors': dept_visitors.filter(visit_date=today).count(),
+        'currently_inside': dept_visitors.filter(status='Inside', approval_status='Approved').count(),
+        'pending_count': pending_visitors.count(),
+        'pending_visitors': pending_visitors,
+        'recent_visitors': dept_visitors[:15],
+        'dept_passes': dept_passes,
+        'dept_employees_count': dept_employees.count(),
+        'hod_notifications': hod_notifications,
+        'unread_hod_notifications': unread_hod_notifications,
+    }
+
+    return render(request, 'hod_dashboard.html', context)
+
+
+@login_required(login_url='login_page')
+def hod_approve_visitor(request, visitor_id):
+
+    if request.method == 'POST':
+        try:
+            hod = request.user.department_head_profile
+        except DepartmentHead.DoesNotExist:
+            return redirect('login_page')
+
+        visitor = Visitor.objects.filter(
+            id=visitor_id,
+            employee__department=hod.department
+        ).first()
+
+        if not visitor:
+            messages.error(request, "Visitor record not found.")
+            return redirect('hod_dashboard')
+
+        if visitor.approval_status != 'Pending':
+            messages.info(
+                request,
+                f"This visitor request was already {visitor.approval_status.lower()}."
+            )
+            return redirect('hod_dashboard')
+
+        visitor.approval_status = 'Approved'
+        visitor.approved_by = f"{hod.employee.employee_name} (HOD - {hod.department.department_name})"
+        visitor.approved_at = timezone.now()
+
+        # Approve hone ke baad status 'Pending' rahega jab tak Gatekeeper Mark In na kare
+        visitor.status = 'Pending'
+        visitor.save()
+
+        AdminNotification.objects.create(
+            title="Visitor Approved by HOD",
+            message=(
+                f"{visitor.visitor_name} was approved by HOD "
+                f"{hod.employee.employee_name} ({hod.department.department_name}). Waiting for gate check-in."
+            )
+        )
+
+        messages.success(
+            request,
+            f"{visitor.visitor_name} approved! Status is now Pending for Gatekeeper Mark In."
+        )
+
+    return redirect('hod_dashboard')
+
+@module_permission_required('visitor_list')
+def mark_in_visitor(request, visitor_id):
+
+    if request.method == 'POST':
+
+        visitor = get_object_or_404(Visitor, id=visitor_id)
+
+        if visitor.approval_status == 'Approved' and visitor.status == 'Pending':
+            visitor.entry_time = timezone.localtime().time().replace(
+                microsecond=0
+            )
+            visitor.status = 'Inside'
+            visitor.save(update_fields=['entry_time', 'status'])
+
+            settings_obj = SystemSettings.objects.filter(pk=1).first()
+            if settings_obj and settings_obj.notify_checkin:
+                AdminNotification.objects.create(
+                    title="Visitor Checked In",
+                    message=f"{visitor.visitor_name} has been checked in at the gate."
+                )
+
+            messages.success(
+                request,
+                f'{visitor.visitor_name} marked in (Checked In) successfully!'
+            )
+        else:
+            messages.warning(
+                request,
+                'Visitor cannot be marked in right now.'
+            )
+
+    return redirect('visitor_list')
+
+@login_required(login_url='login_page')
+def hod_reject_visitor(request, visitor_id):
+
+    if request.method == 'POST':
+        try:
+            hod = request.user.department_head_profile
+        except DepartmentHead.DoesNotExist:
+            return redirect('login_page')
+
+        visitor = Visitor.objects.filter(
+            id=visitor_id,
+            employee__department=hod.department
+        ).first()
+
+        if not visitor:
+            messages.error(request, "Visitor record not found.")
+            return redirect('hod_dashboard')
+
+        if visitor.approval_status != 'Pending':
+            messages.info(
+                request,
+                f"This visitor request was already {visitor.approval_status.lower()}."
+            )
+            return redirect('hod_dashboard')
+
+        reason = request.POST.get('rejection_reason', '').strip()
+        visitor.approval_status = 'Rejected'
+        visitor.rejection_reason = reason or f"Rejected by HOD ({hod.employee.employee_name})"
+        visitor.save(update_fields=['approval_status', 'rejection_reason'])
+
+        AdminNotification.objects.create(
+            title="Visitor Rejected by HOD",
+            message=(
+                f"{visitor.visitor_name}'s request was rejected by HOD "
+                f"{hod.employee.employee_name} ({hod.department.department_name})."
+            )
+        )
+
+        messages.warning(request, f"{visitor.visitor_name}'s request has been rejected.")
+
+    return redirect('hod_dashboard')
+
+
+@login_required(login_url='login_page')
+@require_POST
+def mark_hod_notifications_read(request):
+
+    try:
+        hod = request.user.department_head_profile
+        HODNotification.objects.filter(
+            department_head=hod,
+            is_read=False
+        ).update(is_read=True)
+        messages.success(request, "All notifications marked as read.")
+    except DepartmentHead.DoesNotExist:
+        pass
+
+    return redirect('hod_dashboard')

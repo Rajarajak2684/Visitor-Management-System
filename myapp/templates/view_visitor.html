@@ -26,6 +26,8 @@
 
         <p><strong>Visit Date:</strong> {{ visitor.visit_date }}</p>
 
+        <p><strong>Approved by:</strong>{{visitor.approved_by}}</p>
+
         <p><strong>Entry Time:</strong> {{ visitor.entry_time|time:"h:i A" }}</p>
 
         <p><strong>Expected Exit:</strong> {{ visitor.expected_exit_time|default:"--" }}</p>

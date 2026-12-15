@@ -115,7 +115,14 @@ class Gatekeeper(models.Model):
         null=True,
         blank=True,
         related_name='gatekeeper_profile')
-
+    employee_profile = models.OneToOneField(
+        'Employee',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='gatekeeper_account'
+    )
+    
     name = models.CharField(max_length=100)
     employee_id = models.CharField(max_length=30, unique=True)
     mobile = models.CharField(max_length=15)
@@ -199,6 +206,8 @@ class Employee(models.Model):
 class Visitor(models.Model):
 
     STATUS_CHOICES = [
+        ('Waiting for Approval', 'Waiting for Approval'),
+        ('Pending', 'Pending'),
         ('Inside', 'Inside'),
         ('Checked Out', 'Checked Out'),
     ]
@@ -228,21 +237,22 @@ class Visitor(models.Model):
     vehicle_number = models.CharField(max_length=20, blank=True, null=True)
     
     status = models.CharField(
-        max_length=15,
+        max_length=25,
         choices=STATUS_CHOICES,
         default='Inside'
     )
     
     approval_status = models.CharField(
-    max_length=20,
-    choices=[
-        ('Pending', 'Pending'),
-        ('Approved', 'Approved'),
-        ('Rejected', 'Rejected'),
-    ],
-    default='Pending'
+        max_length=20,
+        choices=[
+            ('Pending', 'Pending'),
+            ('Approved', 'Approved'),
+            ('Rejected', 'Rejected'),
+        ],
+        default='Pending'
     )
 
+    approved_by = models.CharField(max_length=150, blank=True, null=True)
     approved_at = models.DateTimeField(null=True, blank=True)
 
     rejection_reason = models.TextField(blank=True, null=True)
@@ -283,8 +293,7 @@ class Visitor(models.Model):
         return self.visitor_name
 
     class Meta:
-        ordering = ['-created_at']
-        
+        ordering = ['-created_at']       
         
 class GatekeeperPermission(models.Model):
 
@@ -381,3 +390,117 @@ class SupportTicket(models.Model):
 
     def __str__(self):
         return self.subject
+    
+
+class VisitorPass(models.Model):
+
+    PASS_TYPE_CHOICES = [
+        ('Internship', 'Internship'),
+        ('Contractor', 'Contractor'),
+        ('Trainee', 'Trainee'),
+        ('Long-Term Guest', 'Long-Term Guest'),
+        ('Vendor', 'Vendor'),
+    ]
+
+    pass_number = models.CharField(max_length=30, unique=True, blank=True)
+    full_name = models.CharField(max_length=100)
+    mobile = models.CharField(max_length=15)
+    email = models.EmailField(blank=True, null=True)
+    pass_type = models.CharField(
+        max_length=30,
+        choices=PASS_TYPE_CHOICES,
+        default='Internship'
+    )
+    organization = models.CharField(
+        max_length=150,
+        blank=True,
+        null=True,
+        help_text='College / Company Name'
+    )
+    department = models.ForeignKey(
+        Department,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True
+    )
+    mentor_or_host = models.ForeignKey(
+        Employee,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True
+    )
+    valid_from = models.DateField()
+    valid_until = models.DateField()
+    purpose = models.CharField(max_length=255, blank=True, null=True)
+    photo = models.ImageField(upload_to='passes/', blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def save(self, *args, **kwargs):
+        if not self.pass_number:
+            last_pass = VisitorPass.objects.order_by('-id').first()
+            next_num = (last_pass.id + 1) if last_pass else 1
+            self.pass_number = f"PASS-{next_num:04d}"
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.pass_number} - {self.full_name}"
+
+    class Meta:
+        ordering = ['-created_at']
+        
+        
+class DepartmentHead(models.Model):
+
+    STATUS_CHOICES = [
+        ('Active', 'Active'),
+        ('Inactive', 'Inactive'),
+    ]
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='department_head_profile'
+    )
+    department = models.OneToOneField(
+        Department,
+        on_delete=models.CASCADE,
+        related_name='department_head'
+    )
+    employee = models.ForeignKey(
+        Employee,
+        on_delete=models.CASCADE,
+        related_name='headed_departments'
+    )
+    assigned_date = models.DateField(auto_now_add=True)
+    status = models.CharField(
+        max_length=10,
+        choices=STATUS_CHOICES,
+        default='Active'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.employee.employee_name} - Head of {self.department.department_name}"
+
+    class Meta:
+        ordering = ['department__department_name']
+        
+class HODNotification(models.Model):
+    department_head = models.ForeignKey(
+        DepartmentHead,
+        on_delete=models.CASCADE,
+        related_name='notifications'
+    )
+    title = models.CharField(max_length=150)
+    message = models.TextField()
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.department_head.department.department_name} - {self.title}"

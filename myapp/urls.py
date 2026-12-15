@@ -5,6 +5,11 @@ urlpatterns=[
     path('',admin_dashboard_view,name='dashboard_page'),
     path('gatekeeper-dashboard/',gatekeeper_dashboard,name='gatekeeper_dashboard'),
     path('visitors/',visitor_list, name='visitor_list'),
+    path('departmentHeads/',department_head_view,name='department_heads_page'),
+    path('hod-dashboard/',hod_dashboard_view, name='hod_dashboard'),
+    path('hod-approve-visitor/<int:visitor_id>/',hod_approve_visitor, name='hod_approve_visitor'),
+    path('hod-reject-visitor/<int:visitor_id>/',hod_reject_visitor, name='hod_reject_visitor'),
+    path('hod-notifications/mark-read/',mark_hod_notifications_read, name='mark_hod_notifications_read'),
     path('add-visitor/',add_visitor, name='add_visitor'),
     path('employee-list/',employee_view,name='employee_list'),
     path('mark-out/<int:visitor_id>/', mark_out_visitor, name='mark_out_visitor'),
@@ -19,7 +24,7 @@ urlpatterns=[
     path('export-gatekeepers/<str:file_format>/',export_gatekeepers,name='export_gatekeepers'),
     path('gatekeeper-permissions/',gatekeeper_permissions_view,name='gatekeeper_permissions'),
     path('visitor-types/', master_view, name='visitor_types_page'),
-    
+    path('visitors/mark-in/<int:visitor_id>/',mark_in_visitor, name='mark_in_visitor'),
     path('reports/',report_view,name='reports_page'),
     path('settings/',setting_view,name='setting_page'),
     path('login/',login_view,name='login_page'),
@@ -30,17 +35,10 @@ urlpatterns=[
     path('pending-visitor-approvals/',pending_visitor_approvals,name='pending_visitor_approvals'),
     path('approve-visitor/<int:visitor_id>/',approve_visitor,name='approve_visitor'),
     path('reject-visitor/<int:visitor_id>/',reject_visitor,name='reject_visitor'),
-    # Custom Forgot Password
-path(
-    'forgot-password/',
-    forgot_password_view,
-    name='forgot_password'
-),
-
-# Custom Reset Password
-path(
-    'reset-password/<uidb64>/<token>/',
-    reset_password_view,
-    name='reset_password'
-),
-]
+    path('forgot-password/',forgot_password_view,name='forgot_password'),
+    path('reset-password/<uidb64>/<token>/',reset_password_view,name='reset_password'),
+    path('create-pass/', create_pass_view, name='create_pass'),
+    path('download-pass/<int:pass_id>/', download_pass_pdf, name='download_pass_pdf'),
+    path('export-passes/<str:file_format>/', export_passes, name='export_passes'),
+    
+    ]

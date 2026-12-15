@@ -119,17 +119,16 @@
             </div>
         </div>
 
-        <div class="dashboard-stat-card compact-stat">
-            <div class="dashboard-stat-icon green">
-                <i class="fa-solid fa-id-card"></i>
-            </div>
-            <div class="dashboard-stat-info">
-                <p>Gatekeepers</p>
-                <h3>{{ active_gatekeepers }}</h3>
-                <small> active gatekeepers</small>
-                
-            </div>
-        </div>
+       <div class="dashboard-stat-card">
+    <div class="dashboard-stat-icon green">
+        <i class="fa-solid fa-tags"></i>
+    </div>
+    <div class="dashboard-stat-info">
+        <p>Visitor Types</p>
+        <h3>{{ total_visitor_types }}</h3>
+        <small>Active visitor categories</small>
+    </div>
+</div>
 
         {% comment %} <div class="dashboard-stat-card compact-stat">
             <div class="dashboard-stat-icon orange">
@@ -263,7 +262,7 @@
 
     <div class="dashboard-quick-grid">
 
-        <a href="{% url 'add_visitor' %}" class="quick-action-card">
+        {% comment %} <a href="{% url 'add_visitor' %}" class="quick-action-card">
             <span class="quick-action-icon blue">
                 <i class="fa-solid fa-user-plus"></i>
             </span>
@@ -272,7 +271,7 @@
                 <small>Register new visitor</small>
             </div>
             <i class="fa-solid fa-chevron-right quick-arrow"></i>
-        </a>
+        </a> {% endcomment %}
 
         <a href="{% url 'employee_list' %}" class="quick-action-card">
             <span class="quick-action-icon green">
@@ -285,7 +284,7 @@
             <i class="fa-solid fa-chevron-right quick-arrow"></i>
         </a>
 
-        <a href="{% url 'gatekeepers_page' %}" class="quick-action-card">
+        {% comment %} <a href="{% url 'gatekeepers_page' %}" class="quick-action-card">
             <span class="quick-action-icon orange">
                 <i class="fa-solid fa-id-badge"></i>
             </span>
@@ -294,7 +293,7 @@
                 <small>Manage gatekeepers</small>
             </div>
             <i class="fa-solid fa-chevron-right quick-arrow"></i>
-        </a>
+        </a> {% endcomment %}
 
         <a href="{% url 'visitor_types_page' %}" class="quick-action-card">
             <span class="quick-action-icon purple">
@@ -307,7 +306,7 @@
             <i class="fa-solid fa-chevron-right quick-arrow"></i>
         </a>
 
-        <a href="{% url 'reports_page' %}" class="quick-action-card">
+        {% comment %} <a href="{% url 'reports_page' %}" class="quick-action-card">
             <span class="quick-action-icon teal">
                 <i class="fa-solid fa-chart-pie"></i>
             </span>
@@ -316,7 +315,7 @@
                 <small>View visitor reports</small>
             </div>
             <i class="fa-solid fa-chevron-right quick-arrow"></i>
-        </a>
+        </a> {% endcomment %}
 
         <a href="{% url 'visitor_list' %}" class="quick-action-card">
             <span class="quick-action-icon red">

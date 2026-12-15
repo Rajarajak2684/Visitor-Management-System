@@ -66,7 +66,7 @@
                         <tr>
                             <th>#</th>
                             <th>Visitor Type</th>
-                            <th>Description</th>
+                            {% comment %} <th>Description</th> {% endcomment %}
                             <th>Status</th>
                             <th>Action</th>
                         </tr>
@@ -78,7 +78,7 @@
                         <tr>
                             <td>{{ forloop.counter }}</td>
                             <td>{{ visitor.visitor_type_name }}</td>
-                            <td>{{ visitor.description|default:"-" }}</td>
+                            {% comment %} <td>{{ visitor.description|default:"-" }}</td> {% endcomment %}
 
                             <td>
                                 {% if visitor.status == 'Active' %}
@@ -98,7 +98,7 @@
                                             data-bs-target="#editVisitorTypeModal"
                                             data-id="{{ visitor.id }}"
                                             data-name="{{ visitor.visitor_type_name }}"
-                                            data-description="{{ visitor.description }}"
+                                            {% comment %} data-description="{{ visitor.description }}" {% endcomment %}
                                             data-status="{{ visitor.status }}"
                                             onclick="editVisitorType(this)">
 
@@ -171,12 +171,12 @@
                                required>
                     </div>
 
-                    <div class="mb-3">
+                    {% comment %} <div class="mb-3">
                         <label class="form-label">Description</label>
                         <textarea name="description" class="form-control"
                                   rows="3"
                                   placeholder="Enter description"></textarea>
-                    </div>
+                    </div> {% endcomment %}
 
                     <div class="mb-3">
                         <label class="form-label">Status</label>
@@ -233,14 +233,14 @@
                                required>
                     </div>
 
-                    <div class="mb-3">
+                    {% comment %} <div class="mb-3">
                         <label class="form-label">Description</label>
 
                         <textarea name="description"
                                   id="editVisitorDescription"
                                   class="form-control"
                                   rows="3"></textarea>
-                    </div>
+                    </div> {% endcomment %}
 
                     <div class="mb-3">
                         <label class="form-label">Status</label>
@@ -284,8 +284,8 @@ function editVisitorType(button) {
     document.getElementById('editVisitorName').value =
         button.dataset.name;
 
-    document.getElementById('editVisitorDescription').value =
-        button.dataset.description;
+    {% comment %} document.getElementById('editVisitorDescription').value =
+        button.dataset.description; {% endcomment %}
 
     document.getElementById('editVisitorStatus').value =
         button.dataset.status;

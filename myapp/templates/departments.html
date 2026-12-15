@@ -88,7 +88,7 @@
                         <tr>
                             <th>#</th>
                             <th>Department Name</th>
-                            <th>Description</th>
+                            {% comment %} <th>Description</th> {% endcomment %}
                             <th>Status</th>
                             <th>Action</th>
                         </tr>
@@ -105,7 +105,7 @@
                                 <strong>{{ department.department_name }}</strong>
                             </td>
 
-                            <td>{{ department.description|default:"-" }}</td>
+                            {% comment %} <td>{{ department.description|default:"-" }}</td> {% endcomment %}
 
                             <td>
                                 {% if department.status == 'Active' %}
@@ -202,13 +202,13 @@
                                required>
                     </div>
 
-                    <div class="mb-3">
+                    {% comment %} <div class="mb-3">
                         <label class="form-label">Description</label>
                         <textarea name="description"
                                   class="form-control"
                                   rows="3"
                                   placeholder="Enter department description"></textarea>
-                    </div>
+                    </div> {% endcomment %}
 
                     <div class="mb-3">
                         <label class="form-label">Status</label>
@@ -264,13 +264,13 @@
                                required>
                     </div>
 
-                    <div class="mb-3">
+                    {% comment %} <div class="mb-3">
                         <label class="form-label">Description</label>
                         <textarea name="description"
                                   id="editDepartmentDescription"
                                   class="form-control"
                                   rows="3"></textarea>
-                    </div>
+                    </div> {% endcomment %}
 
                     <div class="mb-3">
                         <label class="form-label">Status</label>
@@ -336,7 +336,7 @@ function filterDepartments() {
     rows.forEach(row => {
 
         const rowText = row.innerText.toLowerCase();
-        const rowStatus = row.cells[3]?.innerText.trim().toLowerCase();
+        const rowStatus = row.cells[2]?.innerText.trim().toLowerCase();
 
         const matchesSearch = rowText.includes(searchValue);
         const matchesStatus = !statusValue || rowStatus === statusValue;

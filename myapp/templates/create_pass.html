@@ -1,0 +1,482 @@
+{% extends 'base.html' %}
+
+{% block title %}Create Pass | VisitorDesk{% endblock %}
+{% block page_heading %}Create Visitor / Internship Pass{% endblock %}
+{% block breadcrumb %}Visitor Management / Create Pass{% endblock %}
+
+{% block content %}
+{% include "msg.html" %}
+
+<div class="container-fluid">
+    <div class="row g-4">
+
+        <!-- LEFT: CREATE / RENEW PASS FORM -->
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="mb-0">
+                            <i class="fa-solid fa-id-badge text-primary me-2"></i>
+                            {% if edit_pass %}
+                                Renew / Edit Pass ({{ edit_pass.pass_number }})
+                            {% else %}
+                                Pass Details Form
+                            {% endif %}
+                        </h5>
+                        <small class="text-muted">
+                            {% if edit_pass %}
+                                Update validity dates or candidate information for renewal
+                            {% else %}
+                                Fill details for Internship, Trainee, or Multi-Day Pass
+                            {% endif %}
+                        </small>
+                    </div>
+
+                    {% if edit_pass %}
+                    <a href="{% url 'create_pass' %}" class="btn btn-sm btn-outline-secondary">
+                        <i class="fa-solid fa-plus me-1"></i> New Pass
+                    </a>
+                    {% endif %}
+                </div>
+
+                <div class="card-body">
+                    <form method="POST" action="{% url 'create_pass' %}" enctype="multipart/form-data">
+                        {% csrf_token %}
+
+                        {% if edit_pass %}
+                            <input type="hidden" name="pass_id" value="{{ edit_pass.id }}">
+                        {% endif %}
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Full Name *</label>
+                                <input type="text"
+                                       name="full_name"
+                                       class="form-control"
+                                       value="{{ edit_pass.full_name|default:'' }}"
+                                       placeholder="Enter candidate name"
+                                       required>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label">Mobile Number *</label>
+                                <input type="tel"
+                                       name="mobile"
+                                       class="form-control"
+                                       pattern="[0-9]{10}"
+                                       maxlength="10"
+                                       value="{{ edit_pass.mobile|default:'' }}"
+                                       placeholder="10 digit mobile"
+                                       required>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label">Email Address</label>
+                                <input type="email"
+                                       name="email"
+                                       class="form-control"
+                                       value="{{ edit_pass.email|default:'' }}"
+                                       placeholder="candidate@email.com">
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label">Pass Category *</label>
+                                <select name="pass_type" class="form-select" required>
+                                    {% for value, label in pass_types %}
+                                        <option value="{{ value }}" {% if edit_pass.pass_type == value %}selected{% endif %}>
+                                            {{ label }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <div class="col-md-12">
+                                <label class="form-label">College / Institute / Organization Name</label>
+                                <input type="text"
+                                       name="organization"
+                                       class="form-control"
+                                       value="{{ edit_pass.organization|default:'' }}"
+                                       placeholder="e.g. Ranchi University / ABC Pvt Ltd">
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label">Assigned Department</label>
+                                <select name="department" class="form-select">
+                                    <option value="">Select Department</option>
+                                    {% for dept in departments %}
+                                        <option value="{{ dept.id }}" {% if edit_pass.department_id == dept.id %}selected{% endif %}>
+                                            {{ dept.department_name }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label">Mentor / Reporting Officer</label>
+                                <select name="mentor_or_host" class="form-select">
+                                    <option value="">Select Employee</option>
+                                    {% for emp in employees %}
+                                        <option value="{{ emp.id }}" {% if edit_pass.mentor_or_host_id == emp.id %}selected{% endif %}>
+                                            {{ emp.employee_name }} ({{ emp.employee_id }})
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label">Valid From *</label>
+                                <input type="date"
+                                       name="valid_from"
+                                       class="form-control"
+                                       value="{% if edit_pass %}{{ edit_pass.valid_from|date:'Y-m-d' }}{% else %}{{ today }}{% endif %}"
+                                       required>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label">Valid To *</label>
+                                <input type="date"
+                                       name="valid_to"
+                                       class="form-control"
+                                       value="{% if edit_pass %}{{ edit_pass.valid_until|date:'Y-m-d' }}{% endif %}"
+                                       required>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label">Candidate Photo (Optional)</label>
+                                <input type="file" name="photo" class="form-control" accept="image/*">
+                                {% if edit_pass and edit_pass.photo %}
+                                    <small class="text-muted">Leave blank to keep existing photo.</small>
+                                {% endif %}
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label">Purpose / Role</label>
+                                <select name="purpose" class="form-select">
+                                    <option value="">Select Purpose / Role</option>
+                                    {% for vt in visitor_types %}
+                                        <option value="{{ vt.visitor_type_name }}"
+                                                {% if edit_pass.purpose == vt.visitor_type_name %}selected{% endif %}>
+                                            {{ vt.visitor_type_name }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 d-flex justify-content-end gap-2">
+                            {% if edit_pass %}
+                                <a href="{% url 'create_pass' %}" class="btn btn-light border">Cancel</a>
+                                <button type="submit" class="btn btn-warning text-dark fw-semibold">
+                                    <i class="fa-solid fa-rotate me-2"></i> Update / Renew Pass
+                                </button>
+                            {% else %}
+                                <button type="reset" class="btn btn-light border">Reset</button>
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="fa-solid fa-id-card me-2"></i> Generate Pass
+                                </button>
+                            {% endif %}
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT: GENERATED PASS PREVIEW & DOWNLOAD -->
+        <div class="col-lg-5">
+            {% if generated_pass %}
+            <div class="card border-0 shadow-sm overflow-hidden" id="printablePassCard">
+                <!-- Badge Top Header -->
+                <div class="bg-primary text-white text-center p-3">
+                    <h5 class="mb-0 fw-bold">{{ company_name }}</h5>
+                    <small class="text-uppercase tracking-wider">
+                        {{ generated_pass.pass_type }} Pass • <strong>{{ generated_pass.pass_number }}</strong>
+                    </small>
+                </div>
+
+                <div class="card-body p-4 text-center">
+                    <!-- Photo or Initial -->
+                    {% if generated_pass.photo %}
+                        <img src="{{ generated_pass.photo.url }}"
+                             alt="{{ generated_pass.full_name }}"
+                             class="rounded-circle border border-3 border-primary mb-3"
+                             style="width: 90px; height: 90px; object-fit: cover;">
+                    {% else %}
+                        <div class="rounded-circle bg-primary-subtle text-primary fw-bold d-inline-flex align-items-center justify-content-center mb-3"
+                             style="width: 85px; height: 85px; font-size: 32px;">
+                            {{ generated_pass.full_name|slice:":1"|upper }}
+                        </div>
+                    {% endif %}
+
+                    <h4 class="fw-bold mb-1">{{ generated_pass.full_name }}</h4>
+                    <span class="badge bg-success-subtle text-success px-3 py-2 mb-3">
+                        {{ generated_pass.pass_type }}
+                    </span>
+
+                    <div class="text-start border-top pt-3 mt-2">
+                        <div class="row g-2 small">
+                            <div class="col-5 text-muted">Mobile:</div>
+                            <div class="col-7 fw-semibold">{{ generated_pass.mobile }}</div>
+
+                            {% if generated_pass.organization %}
+                            <div class="col-5 text-muted">College / Org:</div>
+                            <div class="col-7 fw-semibold">{{ generated_pass.organization }}</div>
+                            {% endif %}
+
+                            <div class="col-5 text-muted">Department:</div>
+                            <div class="col-7 fw-semibold">{{ generated_pass.department.department_name|default:"--" }}</div>
+
+                            <div class="col-5 text-muted">Mentor / Host:</div>
+                            <div class="col-7 fw-semibold">{{ generated_pass.mentor_or_host.employee_name|default:"--" }}</div>
+
+                            <div class="col-5 text-muted">Valid From:</div>
+                            <div class="col-7 fw-semibold text-success">{{ generated_pass.valid_from|date:"d M Y" }}</div>
+
+                            <div class="col-5 text-muted">Valid To:</div>
+                            <div class="col-7 fw-semibold text-danger">{{ generated_pass.valid_until|date:"d M Y" }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Download & Renew Actions -->
+                <div class="card-footer bg-light d-flex justify-content-between gap-2 p-3">
+                    <a href="{% url 'download_pass_pdf' generated_pass.id %}" class="btn btn-success w-100">
+                        <i class="fa-solid fa-file-pdf me-1"></i> Download PDF
+                    </a>
+                    <a href="?edit_id={{ generated_pass.id }}" class="btn btn-warning text-dark w-100">
+                        <i class="fa-solid fa-pen-to-square me-1"></i> Renew
+                    </a>
+                </div>
+            </div>
+            {% else %}
+            <div class="card border-0 shadow-sm h-100 d-flex align-items-center justify-content-center p-5 text-center bg-light">
+                <div>
+                    <i class="fa-solid fa-id-card fa-3x text-muted mb-3"></i>
+                    <h6 class="fw-bold">No Pass Selected</h6>
+                    <p class="text-muted small mb-0">
+                        Fill the form on the left and click <strong>Generate Pass</strong> to preview and download the ID card here.
+                    </p>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+    </div>
+
+    <!-- RECENT GENERATED PASSES TABLE -->
+    <div class="card border-0 shadow-sm mt-4">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <h6 class="mb-0">Recently Generated Passes</h6>
+                <small class="text-muted">Search, filter by category or department, renew, or export</small>
+            </div>
+
+            <!-- EXPORT DROPDOWN -->
+            <div class="dropdown">
+                <button class="btn btn-outline-secondary dropdown-toggle"
+                        type="button"
+                        data-bs-toggle="dropdown"
+                        style="background-color:#27e427;color:blue;">
+                    <i class="fa-solid fa-download me-2"></i>
+                    Export
+                </button>
+
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li>
+                        <a class="dropdown-item export-pass-link"
+                           data-base-url="{% url 'export_passes' 'excel' %}"
+                           href="{% url 'export_passes' 'excel' %}">
+                            <i class="fa-solid fa-file-excel text-success me-2"></i>
+                            Export as Excel
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item export-pass-link"
+                           data-base-url="{% url 'export_passes' 'csv' %}"
+                           href="{% url 'export_passes' 'csv' %}">
+                            <i class="fa-solid fa-file-csv text-primary me-2"></i>
+                            Export as CSV
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item export-pass-link"
+                           data-base-url="{% url 'export_passes' 'pdf' %}"
+                           href="{% url 'export_passes' 'pdf' %}">
+                            <i class="fa-solid fa-file-pdf text-danger me-2"></i>
+                            Export as PDF
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- SEARCH & FILTER BAR -->
+        <div class="card-body border-bottom bg-light py-3">
+            <div class="row g-2 align-items-center">
+                <div class="col-md-5">
+                    <div class="input-group">
+                        <span class="input-group-text bg-white">
+                            <i class="fa-solid fa-magnifying-glass text-muted"></i>
+                        </span>
+                        <input type="text"
+                               id="passSearchInput"
+                               class="form-control"
+                               placeholder="Search by Pass No, Name, Mobile...">
+                    </div>
+                </div>
+
+                <div class="col-md-3">
+                    <select id="passCategoryFilter" class="form-select">
+                        <option value="">All Categories</option>
+                        {% for value, label in pass_types %}
+                            <option value="{{ value|lower }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-3">
+                    <select id="passDepartmentFilter" class="form-select">
+                        <option value="">All Departments</option>
+                        {% for dept in departments %}
+                            <option value="{{ dept.id }}">{{ dept.department_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-1 d-grid">
+                    <button type="button" id="resetPassFilters" class="btn btn-outline-secondary" title="Reset Filters">
+                        <i class="fa-solid fa-rotate-left"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="passesTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>Pass No.</th>
+                        <th>Name</th>
+                        <th>Mobile</th>
+                        <th>Category</th>
+                        <th>Department</th>
+                        <th>Validity</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in recent_passes %}
+                    <tr class="pass-row"
+                        data-search="{{ item.pass_number|lower }} {{ item.full_name|lower }} {{ item.mobile|lower }} {{ item.organization|default:''|lower }}"
+                        data-category="{{ item.pass_type|lower }}"
+                        data-department="{{ item.department_id|default:'' }}">
+                        <td><strong>{{ item.pass_number }}</strong></td>
+                        <td>
+                            {{ item.full_name }}
+                            {% if item.organization %}
+                                <small class="d-block text-muted">{{ item.organization }}</small>
+                            {% endif %}
+                        </td>
+                        <td>{{ item.mobile }}</td>
+                        <td><span class="badge bg-info-subtle text-info">{{ item.pass_type }}</span></td>
+                        <td>{{ item.department.department_name|default:"--" }}</td>
+                        <td>{{ item.valid_from|date:"d M Y" }} – {{ item.valid_until|date:"d M Y" }}</td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                <a href="?pass_id={{ item.id }}" class="btn btn-sm btn-outline-primary" title="Preview">
+                                    <i class="fa-solid fa-eye"></i>
+                                </a>
+                                <a href="?edit_id={{ item.id }}" class="btn btn-sm btn-warning text-dark" title="Edit / Renew">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                </a>
+                                <a href="{% url 'download_pass_pdf' item.id %}" class="btn btn-sm btn-success" title="Download PDF">
+                                    <i class="fa-solid fa-download"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr id="emptyPassesRow">
+                        <td colspan="7" class="text-center text-muted py-4">No passes created yet.</td>
+                    </tr>
+                    {% endfor %}
+                    <tr id="noFilterMatchRow" class="d-none">
+                        <td colspan="7" class="text-center text-muted py-4">No matching passes found.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const searchInput = document.getElementById('passSearchInput');
+    const categoryFilter = document.getElementById('passCategoryFilter');
+    const departmentFilter = document.getElementById('passDepartmentFilter');
+    const resetBtn = document.getElementById('resetPassFilters');
+    const rows = document.querySelectorAll('#passesTable tbody tr.pass-row');
+    const noMatchRow = document.getElementById('noFilterMatchRow');
+    const exportLinks = document.querySelectorAll('.export-pass-link');
+
+    function filterPasses() {
+        const query = searchInput.value.trim().toLowerCase();
+        const selectedCategory = categoryFilter.value.trim().toLowerCase();
+        const selectedDept = departmentFilter.value.trim();
+
+        let visibleCount = 0;
+
+        rows.forEach(function (row) {
+            const rowSearch = row.getAttribute('data-search') || '';
+            const rowCategory = row.getAttribute('data-category') || '';
+            const rowDept = row.getAttribute('data-department') || '';
+
+            const matchesSearch = !query || rowSearch.includes(query);
+            const matchesCategory = !selectedCategory || rowCategory === selectedCategory;
+            const matchesDept = !selectedDept || rowDept === selectedDept;
+
+            if (matchesSearch && matchesCategory && matchesDept) {
+                row.classList.remove('d-none');
+                visibleCount++;
+            } else {
+                row.classList.add('d-none');
+            }
+        });
+
+        if (rows.length > 0 && noMatchRow) {
+            if (visibleCount === 0) {
+                noMatchRow.classList.remove('d-none');
+            } else {
+                noMatchRow.classList.add('d-none');
+            }
+        }
+
+        // Export links mein current search/filters pass karein
+        const params = new URLSearchParams();
+        if (searchInput.value.trim()) params.set('q', searchInput.value.trim());
+        if (categoryFilter.options[categoryFilter.selectedIndex]?.text && selectedCategory) {
+            params.set('category', categoryFilter.options[categoryFilter.selectedIndex].text.trim());
+        }
+        if (selectedDept) params.set('department', selectedDept);
+
+        const qs = params.toString();
+        exportLinks.forEach(function (link) {
+            const base = link.getAttribute('data-base-url');
+            link.href = qs ? `${base}?${qs}` : base;
+        });
+    }
+
+    searchInput?.addEventListener('input', filterPasses);
+    categoryFilter?.addEventListener('change', filterPasses);
+    departmentFilter?.addEventListener('change', filterPasses);
+
+    resetBtn?.addEventListener('click', function () {
+        searchInput.value = '';
+        categoryFilter.value = '';
+        departmentFilter.value = '';
+        filterPasses();
+    });
+});
+</script>
+{% endblock %}

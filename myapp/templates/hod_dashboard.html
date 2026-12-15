@@ -1,0 +1,216 @@
+{% extends 'base.html' %}
+
+{% block title %}HOD Dashboard | VisitorDesk{% endblock %}
+{% block page_heading %}{{ hod.department.department_name }} — HOD Dashboard{% endblock %}
+{% block breadcrumb %}Department Head / Dashboard{% endblock %}
+
+{% block content %}
+{% include "msg.html" %}
+
+<div class="container-fluid">
+
+    <!-- WELCOME BANNER -->
+    <div class="card border-0 shadow-sm mb-4 bg-primary text-white">
+        <div class="card-body p-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+                <h4 class="fw-bold mb-1">Welcome, {{ hod.employee.employee_name }}! 👋</h4>
+                <p class="mb-0 opacity-75">
+                    Department Head • <strong>{{ hod.department.department_name }}</strong> ({{ hod.employee.employee_id }})
+                </p>
+            </div>
+            <div class="text-end">
+                <span class="badge bg-white text-primary px-3 py-2 fs-6">
+                    <i class="fa-solid fa-users me-1"></i> {{ dept_employees_count }} Department Staff
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- STATS CARDS -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm p-3 h-100">
+                <small class="text-muted">Total Dept. Visitors</small>
+                <h3 class="fw-bold mb-0 mt-1">{{ total_visitors }}</h3>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm p-3 h-100">
+                <small class="text-muted">Today's Visitors</small>
+                <h3 class="fw-bold text-primary mb-0 mt-1">{{ today_visitors }}</h3>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm p-3 h-100">
+                <small class="text-muted">Currently Inside</small>
+                <h3 class="fw-bold text-success mb-0 mt-1">{{ currently_inside }}</h3>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm p-3 h-100">
+                <small class="text-muted">Pending Approvals</small>
+                <h3 class="fw-bold text-warning mb-0 mt-1">{{ pending_count }}</h3>
+            </div>
+        </div>
+    </div>
+
+    <!-- PENDING VISITOR APPROVALS FOR THIS DEPARTMENT -->
+    {% if pending_visitors %}
+    <div class="card border-0 shadow-sm mb-4 border-start border-4 border-warning">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <div>
+                <h6 class="mb-0 fw-bold text-warning">
+                    <i class="fa-solid fa-clock me-2"></i>Pending Visitor Approvals ({{ pending_count }})
+                </h6>
+                <small class="text-muted">Approve or reject visitors waiting to meet staff in {{ hod.department.department_name }}</small>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Visitor</th>
+                        <th>Mobile</th>
+                        <th>To Meet</th>
+                        <th>Purpose</th>
+                        <th>Date</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for v in pending_visitors %}
+                    <tr>
+                        <td>
+                            <strong>{{ v.visitor_name }}</strong>
+                            <small class="d-block text-muted">{{ v.visitor_id }}</small>
+                        </td>
+                        <td>{{ v.mobile }}</td>
+                        <td>{{ v.employee.employee_name }}</td>
+                        <td>{{ v.purpose }}</td>
+                        <td>{{ v.visit_date|date:"d M Y" }}</td>
+                        <td>
+                            <div class="d-flex gap-2">
+                                <form method="POST" action="{% url 'hod_approve_visitor' v.id %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-success">
+                                        <i class="fa-solid fa-check me-1"></i> Approve
+                                    </button>
+                                </form>
+
+                                <form method="POST" action="{% url 'hod_reject_visitor' v.id %}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="rejection_reason" value="Rejected by Department Head">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"
+                                            onclick="return confirm('Reject visitor {{ v.visitor_name }}?');">
+                                        <i class="fa-solid fa-xmark me-1"></i> Reject
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="row g-4">
+        <!-- RECENT DEPARTMENT VISITORS -->
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3">
+                    <h6 class="mb-0 fw-bold">Recent Visitors in {{ hod.department.department_name }}</h6>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Visitor</th>
+                                <th>To Meet</th>
+                                <th>Date & Entry</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for v in recent_visitors %}
+                            <tr>
+                                <td>
+                                    <strong>{{ v.visitor_name }}</strong>
+                                    <small class="d-block text-muted">{{ v.visitor_id }} • {{ v.purpose }}</small>
+                                </td>
+                                <td>{{ v.employee.employee_name }}</td>
+                                <td>
+                                    <div class="small">{{ v.visit_date|date:"d M Y" }}</div>
+                                    <small class="text-muted">
+                                        {% if v.status == 'Inside' or v.status == 'Checked Out' %}
+                                            {{ v.entry_time|time:"h:i A" }}
+                                        {% else %}
+                                            --
+                                        {% endif %}
+                                    </small>
+                                </td>
+                                <td>
+                                    {% if v.approval_status == 'Rejected' %}
+                                        <span class="badge bg-danger-subtle text-danger">Rejected</span>
+                                    {% elif v.approval_status == 'Pending' %}
+                                        <span class="badge bg-secondary-subtle text-dark">Waiting for Approval</span>
+                                    {% elif v.status == 'Pending' %}
+                                        <span class="badge bg-warning-subtle text-dark">Pending</span>
+                                    {% elif v.status == 'Inside' %}
+                                        <span class="badge bg-success-subtle text-success">Checked In</span>
+                                    {% else %}
+                                        <span class="badge bg-light text-secondary border">Checked Out</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="4" class="text-center text-muted py-4">No visitors found for your department.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- DEPARTMENT INTERNSHIP / MULTI-DAY PASSES -->
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3">
+                    <h6 class="mb-0 fw-bold">Department Passes & Interns</h6>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Pass / Name</th>
+                                <th>Mentor</th>
+                                <th>Valid Till</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for p in dept_passes %}
+                            <tr>
+                                <td>
+                                    <strong>{{ p.full_name }}</strong>
+                                    <small class="d-block text-muted">{{ p.pass_number }} • {{ p.pass_type }}</small>
+                                </td>
+                                <td>{{ p.mentor_or_host.employee_name|default:"--" }}</td>
+                                <td><span class="badge bg-info-subtle text-info">{{ p.valid_until|date:"d M Y" }}</span></td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="3" class="text-center text-muted py-4">No passes issued for this department.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

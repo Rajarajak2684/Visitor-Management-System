@@ -96,7 +96,7 @@
                             <th>#</th>
                             <th>Designation</th>
                             <th>Department</th>
-                            <th>Description</th>
+                            {% comment %} <th>Description</th> {% endcomment %}
                             <th>Status</th>
                             <th>Action</th>
                         </tr>
@@ -118,9 +118,9 @@
                                 {{ designation.department.department_name|default:"Not Assigned" }}
                             </td>
 
-                            <td>
+                            {% comment %} <td>
                                 {{ designation.description|default:"-" }}
-                            </td>
+                            </td> {% endcomment %}
 
                             <td>
                                 {% if designation.status == 'Active' %}
@@ -241,13 +241,13 @@
                         </select>
                     </div>
 
-                    <div class="mb-3">
+                    {% comment %} <div class="mb-3">
                         <label class="form-label">Description</label>
                         <textarea name="description"
                                   class="form-control"
                                   rows="3"
                                   placeholder="Enter description"></textarea>
-                    </div>
+                    </div> {% endcomment %}
 
                     <div class="mb-3">
                         <label class="form-label">Status</label>
@@ -329,14 +329,14 @@
                         </select>
                     </div>
 
-                    <div class="mb-3">
+                    {% comment %} <div class="mb-3">
                         <label class="form-label">Description</label>
 
                         <textarea name="description"
                                   id="editDesignationDescription"
                                   class="form-control"
                                   rows="3"></textarea>
-                    </div>
+                    </div> {% endcomment %}
 
                     <div class="mb-3">
                         <label class="form-label">Status</label>
@@ -411,7 +411,7 @@ function filterDesignations() {
     rows.forEach(row => {
 
         const rowText = row.innerText.toLowerCase();
-        const rowStatus = row.cells[4]?.innerText.trim().toLowerCase();
+        const rowStatus = row.cells[3]?.innerText.trim().toLowerCase();
 
         const matchesSearch = rowText.includes(searchValue);
 

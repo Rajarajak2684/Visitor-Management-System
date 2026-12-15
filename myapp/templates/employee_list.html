@@ -1,4 +1,3 @@
-
 {% extends 'base.html' %}
 
 {% block title %}Employee Management{% endblock %}
@@ -196,6 +195,18 @@
 
                     <td>
                         <strong>{{ employee.employee_name }}</strong>
+                        {% if employee.gatekeeper_account %}
+                            <span class="badge bg-info-subtle text-info ms-1">
+                                <i class="fa-solid fa-shield-halved me-1"></i>{{ employee.gatekeeper_account.assigned_gate }}
+                            </span>
+                        {% endif %}
+                        {% for head in employee.headed_departments.all %}
+                            {% if head.status == 'Active' %}
+                                <span class="badge bg-warning-subtle text-dark border border-warning ms-1">
+                                    <i class="fa-solid fa-crown text-warning me-1"></i>HOD • {{ head.department.department_name }}
+                                </span>
+                            {% endif %}
+                        {% endfor %}
                     </td>
 
                     <td>
@@ -231,7 +242,18 @@
                                 data-joining="{{ employee.joining_date|date:'d M Y' }}"
                                 data-status="{{ employee.status }}"
                                 data-address="{{ employee.address|default:'' }}"
-                                data-photo="{% if employee.photo %}{{ employee.photo.url }}{% endif %}">
+                                data-photo="{% if employee.photo %}{{ employee.photo.url }}{% endif %}"
+                                data-is-gk="{% if employee.gatekeeper_account %}1{% else %}0{% endif %}"
+                                data-username="{{ employee.gatekeeper_account.user.username|default:'' }}"
+                                data-gate="{{ employee.gatekeeper_account.assigned_gate|default:'' }}"
+                                data-shift="{{ employee.gatekeeper_account.shift|default:'' }}"
+                                data-gender="{{ employee.gatekeeper_account.gender|default:'' }}"
+                                {% with hod=employee.headed_departments.first %}
+                                data-is-hod="{% if hod %}1{% else %}0{% endif %}"
+                                data-hod-username="{{ hod.user.username|default:'' }}"
+                                data-hod-dept="{{ hod.department.department_name|default:'' }}"
+                                data-hod-status="{{ hod.status|default:'' }}"
+                                {% endwith %}>
 
                             <i class="fa-solid fa-eye"></i>
 
@@ -255,7 +277,14 @@
                                 data-designation="{{ employee.designation_id|default:'' }}"
                                 data-joining="{{ employee.joining_date|date:'Y-m-d' }}"
                                 data-status="{{ employee.status }}"
-                                data-address="{{ employee.address|default:'' }}">
+                                data-address="{{ employee.address|default:'' }}"
+                                data-username="{{ employee.gatekeeper_account.user.username|default:'' }}"
+                                data-gate="{{ employee.gatekeeper_account.assigned_gate|default:'Main Gate' }}"
+                                data-shift="{{ employee.gatekeeper_account.shift|default:'Morning' }}"
+                                data-gender="{{ employee.gatekeeper_account.gender|default:'Male' }}"
+                                {% with hod=employee.headed_departments.first %}
+                                data-hod-username="{{ hod.user.username|default:'' }}"
+                                {% endwith %}>
 
                             <i class="fa-solid fa-pen"></i>
 
@@ -454,6 +483,74 @@
                         </div>
 
 
+                        <!-- GATEKEEPER / HOD EXTRA FIELDS (ADD MODAL) -->
+                        <div id="addRoleAccountFields" class="col-12 d-none">
+                            <div class="p-3 border rounded bg-light">
+                                <h6 class="fw-bold text-primary mb-3" id="addRoleSectionTitle">
+                                    <i class="fa-solid fa-key me-2"></i>
+                                    Login &amp; Role Credentials
+                                </h6>
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label">Username *</label>
+                                        <input type="text"
+                                               class="form-control role-req"
+                                               name="username"
+                                               id="addRoleUsername"
+                                               placeholder="Enter login username">
+                                    </div>
+
+                                    <!-- Gatekeeper-only fields -->
+                                    <div class="col-md-6 gk-only-field">
+                                        <label class="form-label">Gender *</label>
+                                        <select class="form-select" name="gender" id="addGkGender">
+                                            <option value="Male">Male</option>
+                                            <option value="Female">Female</option>
+                                            <option value="Other">Other</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="col-md-6 gk-only-field">
+                                        <label class="form-label">Assigned Gate *</label>
+                                        <input type="text"
+                                               class="form-control gk-req"
+                                               name="assigned_gate"
+                                               id="addGkGate"
+                                               value="Main Gate"
+                                               placeholder="e.g. Main Gate, Gate 2">
+                                    </div>
+
+                                    <div class="col-md-6 gk-only-field">
+                                        <label class="form-label">Shift *</label>
+                                        <select class="form-select" name="shift" id="addGkShift">
+                                            <option value="Morning">Morning</option>
+                                            <option value="Evening">Evening</option>
+                                            <option value="Night">Night</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label class="form-label">Password *</label>
+                                        <input type="password"
+                                               class="form-control role-pwd"
+                                               name="password"
+                                               id="addRolePassword"
+                                               placeholder="Minimum 8 characters">
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label class="form-label">Confirm Password *</label>
+                                        <input type="password"
+                                               class="form-control role-pwd"
+                                               name="confirm_password"
+                                               id="addRoleConfirmPassword"
+                                               placeholder="Re-enter password">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+
                         <div class="col-md-6">
                             <label class="form-label">Joining Date *</label>
 
@@ -486,13 +583,48 @@
                         </div>
 
 
+                        <!-- EMPLOYEE PHOTO (UPLOAD OR CAMERA) -->
                         <div class="col-12">
                             <label class="form-label">Employee Photo</label>
 
-                            <input type="file"
-                                   name="photo"
-                                   class="form-control"
-                                   accept="image/*">
+                            <div class="d-flex gap-2 mb-2">
+                                <input type="file"
+                                       name="photo"
+                                       id="addEmployeePhoto"
+                                       class="form-control"
+                                       accept="image/*"
+                                       onchange="previewSelectedFile(this, 'addPhotoPreview', 'addPhotoPreviewBox')">
+
+                                <button type="button"
+                                        class="btn btn-outline-primary text-nowrap"
+                                        onclick="openCamera('add')">
+                                    <i class="fa-solid fa-camera me-1"></i> Use Camera
+                                </button>
+                            </div>
+
+                            <!-- Live Camera Box -->
+                            <div id="addCameraBox" class="border rounded p-2 bg-light text-center d-none mb-2">
+                                <video id="addCameraVideo" autoplay playsinline class="rounded w-100" style="max-height: 240px; object-fit: cover; background: #000;"></video>
+                                <canvas id="addCameraCanvas" class="d-none"></canvas>
+                                <div class="mt-2 d-flex justify-content-center gap-2">
+                                    <button type="button" class="btn btn-success btn-sm" onclick="capturePhoto('add')">
+                                        <i class="fa-solid fa-circle-dot me-1"></i> Capture Photo
+                                    </button>
+                                    <button type="button" class="btn btn-secondary btn-sm" onclick="stopCamera('add')">
+                                        <i class="fa-solid fa-xmark me-1"></i> Close Camera
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Photo Preview -->
+                            <div id="addPhotoPreviewBox" class="d-none mt-2">
+                                <div class="d-inline-flex align-items-center gap-2 p-2 border rounded bg-light">
+                                    <img id="addPhotoPreview" src="" alt="Preview" class="rounded" style="width: 65px; height: 65px; object-fit: cover;">
+                                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="clearPhoto('add')">
+                                        <i class="fa-solid fa-trash"></i> Remove
+                                    </button>
+                                </div>
+                            </div>
                         </div>
 
                     </div>
@@ -647,6 +779,62 @@
 
                     </div>
 
+                </div>
+
+
+                <!-- GATEKEEPER DUTY INFO (SHOWN ONLY FOR GATEKEEPERS) -->
+                <div id="viewGatekeeperSection" class="d-none">
+                    <hr class="my-4">
+                    <div class="employee-info-section">
+                        <h6>
+                            <i class="fa-solid fa-shield-halved me-2"></i>
+                            Gatekeeper Duty &amp; Account
+                        </h6>
+                        <div class="row g-4 mt-1">
+                            <div class="col-md-6">
+                                <label>Username</label>
+                                <p id="viewGkUsername"></p>
+                            </div>
+                            <div class="col-md-6">
+                                <label>Assigned Gate</label>
+                                <p id="viewGkGate"></p>
+                            </div>
+                            <div class="col-md-6">
+                                <label>Shift</label>
+                                <p id="viewGkShift"></p>
+                            </div>
+                            <div class="col-md-6">
+                                <label>Gender</label>
+                                <p id="viewGkGender"></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+
+                <!-- HOD ACCOUNT INFO (SHOWN ONLY FOR DEPARTMENT HEADS) -->
+                <div id="viewHodSection" class="d-none">
+                    <hr class="my-4">
+                    <div class="employee-info-section">
+                        <h6>
+                            <i class="fa-solid fa-crown text-warning me-2"></i>
+                            Department Head (HOD) Account
+                        </h6>
+                        <div class="row g-4 mt-1">
+                            <div class="col-md-4">
+                                <label>HOD Username</label>
+                                <p id="viewHodUsername"></p>
+                            </div>
+                            <div class="col-md-4">
+                                <label>Headed Department</label>
+                                <p id="viewHodDept"></p>
+                            </div>
+                            <div class="col-md-4">
+                                <label>HOD Status</label>
+                                <p id="viewHodStatus"></p>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
 
@@ -814,6 +1002,74 @@
                         </div>
 
 
+                        <!-- GATEKEEPER / HOD EXTRA FIELDS (EDIT MODAL) -->
+                        <div id="editRoleAccountFields" class="col-12 d-none">
+                            <div class="p-3 border rounded bg-light">
+                                <h6 class="fw-bold text-primary mb-3" id="editRoleSectionTitle">
+                                    <i class="fa-solid fa-key me-2"></i>
+                                    Login &amp; Role Credentials
+                                </h6>
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label">Username *</label>
+                                        <input type="text"
+                                               class="form-control role-req"
+                                               name="username"
+                                               id="editRoleUsername"
+                                               placeholder="Enter login username">
+                                    </div>
+
+                                    <!-- Gatekeeper-only fields -->
+                                    <div class="col-md-6 gk-only-field">
+                                        <label class="form-label">Gender *</label>
+                                        <select class="form-select" name="gender" id="editGkGender">
+                                            <option value="Male">Male</option>
+                                            <option value="Female">Female</option>
+                                            <option value="Other">Other</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="col-md-6 gk-only-field">
+                                        <label class="form-label">Assigned Gate *</label>
+                                        <input type="text"
+                                               class="form-control gk-req"
+                                               name="assigned_gate"
+                                               id="editGkGate"
+                                               value="Main Gate"
+                                               placeholder="e.g. Main Gate, Gate 2">
+                                    </div>
+
+                                    <div class="col-md-6 gk-only-field">
+                                        <label class="form-label">Shift *</label>
+                                        <select class="form-select" name="shift" id="editGkShift">
+                                            <option value="Morning">Morning</option>
+                                            <option value="Evening">Evening</option>
+                                            <option value="Night">Night</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label class="form-label">New Password</label>
+                                        <input type="password"
+                                               class="form-control"
+                                               name="password"
+                                               id="editRolePassword"
+                                               placeholder="Leave blank to keep current">
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label class="form-label">Confirm New Password</label>
+                                        <input type="password"
+                                               class="form-control"
+                                               name="confirm_password"
+                                               id="editRoleConfirmPassword"
+                                               placeholder="Confirm new password">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+
                         <div class="col-md-6">
                             <label class="form-label">Joining Date *</label>
 
@@ -850,18 +1106,52 @@
                         </div>
 
 
+                        <!-- EMPLOYEE PHOTO (UPLOAD OR CAMERA) -->
                         <div class="col-12">
                             <label class="form-label">Employee Photo</label>
 
-                            <input type="file"
-                                   class="form-control"
-                                   name="photo"
-                                   id="editEmployeePhoto"
-                                   accept="image/*">
+                            <div class="d-flex gap-2 mb-2">
+                                <input type="file"
+                                       class="form-control"
+                                       name="photo"
+                                       id="editEmployeePhoto"
+                                       accept="image/*"
+                                       onchange="previewSelectedFile(this, 'editPhotoPreview', 'editPhotoPreviewBox')">
 
-                            <small class="text-muted">
+                                <button type="button"
+                                        class="btn btn-outline-primary text-nowrap"
+                                        onclick="openCamera('edit')">
+                                    <i class="fa-solid fa-camera me-1"></i> Use Camera
+                                </button>
+                            </div>
+
+                            <small class="text-muted d-block mb-2">
                                 Leave empty to keep existing photo.
                             </small>
+
+                            <!-- Live Camera Box -->
+                            <div id="editCameraBox" class="border rounded p-2 bg-light text-center d-none mb-2">
+                                <video id="editCameraVideo" autoplay playsinline class="rounded w-100" style="max-height: 240px; object-fit: cover; background: #000;"></video>
+                                <canvas id="editCameraCanvas" class="d-none"></canvas>
+                                <div class="mt-2 d-flex justify-content-center gap-2">
+                                    <button type="button" class="btn btn-success btn-sm" onclick="capturePhoto('edit')">
+                                        <i class="fa-solid fa-circle-dot me-1"></i> Capture Photo
+                                    </button>
+                                    <button type="button" class="btn btn-secondary btn-sm" onclick="stopCamera('edit')">
+                                        <i class="fa-solid fa-xmark me-1"></i> Close Camera
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Photo Preview -->
+                            <div id="editPhotoPreviewBox" class="d-none mt-2">
+                                <div class="d-inline-flex align-items-center gap-2 p-2 border rounded bg-light">
+                                    <img id="editPhotoPreview" src="" alt="Preview" class="rounded" style="width: 65px; height: 65px; object-fit: cover;">
+                                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="clearPhoto('edit')">
+                                        <i class="fa-solid fa-trash"></i> Remove
+                                    </button>
+                                </div>
+                            </div>
                         </div>
 
                     </div>
@@ -908,22 +1198,173 @@
 <script>
 
 // ======================================
+// WEBCAM PHOTO CAPTURE & FILE PREVIEW
+// ======================================
+
+const cameraStreams = { add: null, edit: null };
+
+async function openCamera(mode) {
+    const cameraBox = document.getElementById(`${mode}CameraBox`);
+    const video = document.getElementById(`${mode}CameraVideo`);
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        alert('Camera is not supported in this browser or requires HTTPS / localhost.');
+        return;
+    }
+
+    try {
+        stopCamera(mode);
+        const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'user' },
+            audio: false
+        });
+        cameraStreams[mode] = stream;
+        video.srcObject = stream;
+        cameraBox.classList.remove('d-none');
+    } catch (err) {
+        console.error('Camera error:', err);
+        alert('Camera permission denied or no camera found. Please allow camera access in browser settings.');
+    }
+}
+
+function stopCamera(mode) {
+    const cameraBox = document.getElementById(`${mode}CameraBox`);
+    const video = document.getElementById(`${mode}CameraVideo`);
+
+    if (cameraStreams[mode]) {
+        cameraStreams[mode].getTracks().forEach(track => track.stop());
+        cameraStreams[mode] = null;
+    }
+    if (video) video.srcObject = null;
+    if (cameraBox) cameraBox.classList.add('d-none');
+}
+
+function capturePhoto(mode) {
+    const video = document.getElementById(`${mode}CameraVideo`);
+    const canvas = document.getElementById(`${mode}CameraCanvas`);
+    const fileInput = document.getElementById(`${mode}EmployeePhoto`);
+    const previewImg = document.getElementById(`${mode}PhotoPreview`);
+    const previewBox = document.getElementById(`${mode}PhotoPreviewBox`);
+
+    if (!video || !video.videoWidth) return;
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    canvas.toBlob(function (blob) {
+        const fileName = `employee_${Date.now()}.jpg`;
+        const file = new File([blob], fileName, { type: 'image/jpeg' });
+
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(file);
+        fileInput.files = dataTransfer.files;
+
+        previewImg.src = URL.createObjectURL(file);
+        previewBox.classList.remove('d-none');
+
+        stopCamera(mode);
+    }, 'image/jpeg', 0.9);
+}
+
+function previewSelectedFile(input, previewImgId, previewBoxId) {
+    const previewImg = document.getElementById(previewImgId);
+    const previewBox = document.getElementById(previewBoxId);
+
+    if (input.files && input.files[0]) {
+        previewImg.src = URL.createObjectURL(input.files[0]);
+        previewBox.classList.remove('d-none');
+    } else {
+        previewBox.classList.add('d-none');
+    }
+}
+
+function clearPhoto(mode) {
+    const fileInput = document.getElementById(`${mode}EmployeePhoto`);
+    const previewBox = document.getElementById(`${mode}PhotoPreviewBox`);
+    const previewImg = document.getElementById(`${mode}PhotoPreview`);
+
+    fileInput.value = '';
+    previewImg.removeAttribute('src');
+    previewBox.classList.add('d-none');
+}
+
+document.getElementById('addEmployeeModal')?.addEventListener('hidden.bs.modal', () => {
+    stopCamera('add');
+    clearPhoto('add');
+});
+
+document.getElementById('editEmployeeModal')?.addEventListener('hidden.bs.modal', () => {
+    stopCamera('edit');
+    clearPhoto('edit');
+});
+
+
+// ======================================
+// TOGGLE GATEKEEPER / HOD FIELDS BY DESIGNATION
+// ======================================
+
+function toggleRoleAccountFields(designationSelect, sectionId, isEdit = false) {
+    const section = document.getElementById(sectionId);
+    if (!section || !designationSelect) return;
+
+    const titleEl = section.querySelector('h6');
+    const selectedOption = designationSelect.options[designationSelect.selectedIndex];
+    const designationText = selectedOption ? selectedOption.text.trim().toLowerCase() : '';
+
+    const isGatekeeper = designationText.includes('gatekeeper');
+    const isHod = designationText.includes('department head') || designationText.includes('hod');
+
+    if (isGatekeeper || isHod) {
+        section.classList.remove('d-none');
+
+        // Username required for both Gatekeeper & HOD
+        section.querySelectorAll('.role-req').forEach(input => {
+            input.required = true;
+        });
+
+        // Password required only on Add (optional on Edit)
+        section.querySelectorAll('.role-pwd').forEach(input => {
+            input.required = !isEdit;
+        });
+
+        // Gate/Shift/Gender fields visible ONLY for Gatekeeper
+        section.querySelectorAll('.gk-only-field').forEach(el => {
+            el.classList.toggle('d-none', !isGatekeeper);
+        });
+        section.querySelectorAll('.gk-req').forEach(input => {
+            input.required = isGatekeeper;
+        });
+
+        if (titleEl) {
+            if (isGatekeeper) {
+                titleEl.innerHTML = '<i class="fa-solid fa-shield-halved me-2"></i> Gatekeeper Login &amp; Duty Details';
+            } else {
+                titleEl.innerHTML = '<i class="fa-solid fa-crown text-warning me-2"></i> Department Head (HOD) Login Credentials';
+            }
+        }
+    } else {
+        section.classList.add('d-none');
+        section.querySelectorAll('.role-req, .role-pwd, .gk-req').forEach(input => {
+            input.required = false;
+        });
+    }
+}
+
+
+// ======================================
 // EMPLOYEE SEARCH AND FILTER
 // ======================================
 
 const employeeSearch = document.getElementById('employeeSearch');
-
 const departmentFilter = document.getElementById('departmentFilter');
-
 const employeeStatusFilter = document.getElementById('employeeStatusFilter');
 
 
 function filterEmployees() {
 
     const search = employeeSearch.value.trim().toLowerCase();
-
     const department = departmentFilter.value;
-
     const status = employeeStatusFilter.value;
 
     const rows = document.querySelectorAll(
@@ -935,15 +1376,11 @@ function filterEmployees() {
     rows.forEach(row => {
 
         const text = row.innerText.toLowerCase();
-
         const dept = row.dataset.department;
-
         const empStatus = row.dataset.status;
 
         const searchMatch = text.includes(search);
-
         const deptMatch = !department || dept === department;
-
         const statusMatch = !status || empStatus === status;
 
         const visible = searchMatch && deptMatch && statusMatch;
@@ -966,9 +1403,7 @@ function filterEmployees() {
 
 
 employeeSearch.addEventListener('input', filterEmployees);
-
 departmentFilter.addEventListener('change', filterEmployees);
-
 employeeStatusFilter.addEventListener('change', filterEmployees);
 
 
@@ -979,7 +1414,9 @@ employeeStatusFilter.addEventListener('change', filterEmployees);
 function loadDesignations(
     departmentId,
     designationSelect,
-    selectedDesignation = ''
+    selectedDesignation = '',
+    roleSectionId = null,
+    isEdit = false
 ) {
 
     designationSelect.innerHTML =
@@ -989,6 +1426,10 @@ function loadDesignations(
 
         designationSelect.innerHTML =
             '<option value="">Select Designation</option>';
+
+        if (roleSectionId) {
+            toggleRoleAccountFields(designationSelect, roleSectionId, isEdit);
+        }
 
         return Promise.resolve();
 
@@ -1019,6 +1460,10 @@ function loadDesignations(
             designationSelect.innerHTML =
                 '<option value="">No designation available</option>';
 
+            if (roleSectionId) {
+                toggleRoleAccountFields(designationSelect, roleSectionId, isEdit);
+            }
+
             return;
 
         }
@@ -1028,7 +1473,6 @@ function loadDesignations(
             const option = document.createElement('option');
 
             option.value = item.id;
-
             option.textContent = item.designation_name;
 
             designationSelect.appendChild(option);
@@ -1036,6 +1480,10 @@ function loadDesignations(
         });
 
         designationSelect.value = selectedDesignation;
+
+        if (roleSectionId) {
+            toggleRoleAccountFields(designationSelect, roleSectionId, isEdit);
+        }
 
     })
 
@@ -1046,29 +1494,34 @@ function loadDesignations(
         designationSelect.innerHTML =
             '<option value="">Unable to load designations</option>';
 
+        if (roleSectionId) {
+            toggleRoleAccountFields(designationSelect, roleSectionId, isEdit);
+        }
+
     });
 
 }
 
 
 // ======================================
-// ADD EMPLOYEE DEPARTMENT CHANGE
+// ADD EMPLOYEE DEPARTMENT & DESIGNATION CHANGE
 // ======================================
 
-const addDepartment =
-    document.getElementById('addEmployeeDepartment');
-
-const addDesignation =
-    document.getElementById('addEmployeeDesignation');
-
+const addDepartment = document.getElementById('addEmployeeDepartment');
+const addDesignation = document.getElementById('addEmployeeDesignation');
 
 addDepartment.addEventListener('change', function() {
-
     loadDesignations(
         this.value,
-        addDesignation
+        addDesignation,
+        '',
+        'addRoleAccountFields',
+        false
     );
+});
 
+addDesignation.addEventListener('change', function() {
+    toggleRoleAccountFields(this, 'addRoleAccountFields', false);
 });
 
 
@@ -1080,17 +1533,11 @@ function viewEmployee(button) {
 
     const data = button.dataset;
 
-
-    // NAME
-
     document.getElementById('viewEmployeeName').textContent =
         data.name || 'N/A';
 
     document.getElementById('viewEmployeeProfileId').textContent =
         data.id || '';
-
-
-    // BASIC INFORMATION
 
     document.getElementById('viewEmployeeId').textContent =
         data.id || 'N/A';
@@ -1104,24 +1551,40 @@ function viewEmployee(button) {
     document.getElementById('viewEmployeeJoining').textContent =
         data.joining || 'N/A';
 
-
-    // WORK INFORMATION
-
     document.getElementById('viewEmployeeDepartment').textContent =
         data.department || 'N/A';
 
     document.getElementById('viewEmployeeDesignation').textContent =
         data.designation || 'N/A';
 
+    // GATEKEEPER DUTY INFO
+    const viewGkSection = document.getElementById('viewGatekeeperSection');
+    if (data.isGk === '1') {
+        viewGkSection.classList.remove('d-none');
+        document.getElementById('viewGkUsername').textContent = data.username || 'N/A';
+        document.getElementById('viewGkGate').textContent = data.gate || 'Main Gate';
+        document.getElementById('viewGkShift').textContent = data.shift || 'N/A';
+        document.getElementById('viewGkGender').textContent = data.gender || 'N/A';
+    } else {
+        viewGkSection.classList.add('d-none');
+    }
+
+    // HOD ACCOUNT INFO
+    const viewHodSection = document.getElementById('viewHodSection');
+    if (data.isHod === '1') {
+        viewHodSection.classList.remove('d-none');
+        document.getElementById('viewHodUsername').textContent = data.hodUsername || 'N/A';
+        document.getElementById('viewHodDept').textContent = data.hodDept || 'N/A';
+        document.getElementById('viewHodStatus').textContent = data.hodStatus || 'N/A';
+    } else {
+        viewHodSection.classList.add('d-none');
+    }
 
     // ADDRESS
-
     document.getElementById('viewEmployeeAddress').textContent =
         data.address || 'Not provided';
 
-
     // STATUS
-
     const status = document.getElementById('viewEmployeeStatus');
 
     status.textContent = data.status || 'N/A';
@@ -1130,11 +1593,8 @@ function viewEmployee(button) {
         ? 'badge rounded-pill bg-success-subtle text-success px-3 py-2'
         : 'badge rounded-pill bg-danger-subtle text-danger px-3 py-2';
 
-
     // PHOTO
-
     const photo = document.getElementById('viewEmployeePhoto');
-
     const initial = document.getElementById('viewEmployeeInitial');
 
     initial.textContent = data.name
@@ -1142,33 +1602,22 @@ function viewEmployee(button) {
         : 'E';
 
     photo.style.display = 'none';
-
     initial.style.display = 'flex';
 
     photo.onload = function() {
-
         photo.style.display = 'block';
-
         initial.style.display = 'none';
-
     };
 
     photo.onerror = function() {
-
         photo.style.display = 'none';
-
         initial.style.display = 'flex';
-
     };
 
     if (data.photo) {
-
         photo.src = data.photo;
-
     } else {
-
         photo.removeAttribute('src');
-
     }
 
 }
@@ -1182,87 +1631,63 @@ function editEmployee(button) {
 
     const data = button.dataset;
 
+    document.getElementById('editEmployeePk').value = data.pk;
+    document.getElementById('editEmployeeName').value = data.name || '';
+    document.getElementById('editEmployeeId').value = data.id || '';
+    document.getElementById('editEmployeeEmail').value = data.email || '';
+    document.getElementById('editEmployeeMobile').value = data.mobile || '';
+    document.getElementById('editEmployeeJoining').value = data.joining || '';
+    document.getElementById('editEmployeeStatus').value = data.status || 'Active';
+    document.getElementById('editEmployeeAddress').value = data.address || '';
 
-    // PRIMARY KEY
-
-    document.getElementById('editEmployeePk').value =
-        data.pk;
-
-
-    // BASIC DETAILS
-
-    document.getElementById('editEmployeeName').value =
-        data.name || '';
-
-    document.getElementById('editEmployeeId').value =
-        data.id || '';
-
-    document.getElementById('editEmployeeEmail').value =
-        data.email || '';
-
-    document.getElementById('editEmployeeMobile').value =
-        data.mobile || '';
-
-
-    // JOINING DATE
-
-    document.getElementById('editEmployeeJoining').value =
-        data.joining || '';
-
-
-    // STATUS
-
-    document.getElementById('editEmployeeStatus').value =
-        data.status || 'Active';
-
-
-    // ADDRESS
-
-    document.getElementById('editEmployeeAddress').value =
-        data.address || '';
-
+    // ROLE CREDENTIALS PREFILL (Gatekeeper OR HOD username)
+    document.getElementById('editRoleUsername').value = data.username || data.hodUsername || '';
+    document.getElementById('editGkGate').value = data.gate || 'Main Gate';
+    document.getElementById('editGkShift').value = data.shift || 'Morning';
+    document.getElementById('editGkGender').value = data.gender || 'Male';
+    document.getElementById('editRolePassword').value = '';
+    document.getElementById('editRoleConfirmPassword').value = '';
 
     // PHOTO RESET
-
     document.getElementById('editEmployeePhoto').value = '';
 
-
     // DEPARTMENT AND DESIGNATION
-
-    const departmentSelect =
-        document.getElementById('editEmployeeDepartment');
-
-    const designationSelect =
-        document.getElementById('editEmployeeDesignation');
-
+    const departmentSelect = document.getElementById('editEmployeeDepartment');
+    const designationSelect = document.getElementById('editEmployeeDesignation');
 
     departmentSelect.value = data.department || '';
-
-
-    // LOAD EXISTING DESIGNATION
 
     loadDesignations(
         data.department,
         designationSelect,
-        data.designation
+        data.designation,
+        'editRoleAccountFields',
+        true
     );
 
 }
 
 
 // ======================================
-// EDIT DEPARTMENT CHANGE
+// EDIT DEPARTMENT & DESIGNATION CHANGE
 // ======================================
 
-document.getElementById('editEmployeeDepartment')
-    .addEventListener('change', function() {
+const editDepartment = document.getElementById('editEmployeeDepartment');
+const editDesignation = document.getElementById('editEmployeeDesignation');
 
-        loadDesignations(
-            this.value,
-            document.getElementById('editEmployeeDesignation')
-        );
+editDepartment.addEventListener('change', function() {
+    loadDesignations(
+        this.value,
+        editDesignation,
+        '',
+        'editRoleAccountFields',
+        true
+    );
+});
 
-    });
+editDesignation.addEventListener('change', function() {
+    toggleRoleAccountFields(this, 'editRoleAccountFields', true);
+});
 
 
 // ======================================
