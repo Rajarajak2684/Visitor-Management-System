@@ -40,5 +40,5 @@ urlpatterns=[
     path('create-pass/', create_pass_view, name='create_pass'),
     path('download-pass/<int:pass_id>/', download_pass_pdf, name='download_pass_pdf'),
     path('export-passes/<str:file_format>/', export_passes, name='export_passes'),
-    
+    path('hod/employees/',hod_employee_list, name='hod_employee_list'),
     ]

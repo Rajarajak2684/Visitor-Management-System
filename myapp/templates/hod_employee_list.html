@@ -1,0 +1,163 @@
+{% extends 'base.html' %}
+
+{% block title %}My Employees | {{ hod.department.department_name }}{% endblock %}
+{% block page_heading %}{{ hod.department.department_name }} — Employees{% endblock %}
+{% block breadcrumb %}Department Head / My Employees{% endblock %}
+
+{% block content %}
+{% include "msg.html" %}
+
+<div class="container-fluid">
+
+    <!-- STATS ROW -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm p-3 h-100">
+                <small class="text-muted">Total Employees</small>
+                <h3 class="fw-bold mb-0 mt-1">{{ total_employees }}</h3>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm p-3 h-100">
+                <small class="text-muted">Active Employees</small>
+                <h3 class="fw-bold text-success mb-0 mt-1">{{ active_employees }}</h3>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm p-3 h-100">
+                <small class="text-muted">Inactive Employees</small>
+                <h3 class="fw-bold text-danger mb-0 mt-1">{{ inactive_employees }}</h3>
+            </div>
+        </div>
+    </div>
+
+    <!-- EMPLOYEES TABLE -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <h6 class="mb-0 fw-bold">
+                    <i class="fa-solid fa-users text-primary me-2"></i>
+                    Employees in {{ hod.department.department_name }}
+                </h6>
+                <small class="text-muted">Staff members belonging to your department</small>
+            </div>
+
+            <div class="d-flex gap-2 flex-wrap">
+                <input type="text"
+                       id="empSearchInput"
+                       class="form-control form-control-sm"
+                       style="width: 220px;"
+                       placeholder="Search name, ID, designation...">
+
+                <select id="empStatusFilter" class="form-select form-select-sm" style="width: 140px;">
+                    <option value="">All Status</option>
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="hodEmpListTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>Employee ID</th>
+                        <th>Employee Name</th>
+                        <th>Designation</th>
+                        <th>Mobile</th>
+                        <th>Email</th>
+                        <th>Joining Date</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for emp in employees %}
+                    <tr class="emp-row"
+                        data-search="{{ emp.employee_id|lower }} {{ emp.employee_name|lower }} {{ emp.designation.designation_name|default:''|lower }} {{ emp.mobile|lower }} {{ emp.email|lower }}"
+                        data-status="{{ emp.status|lower }}">
+                        <td><strong>{{ emp.employee_id }}</strong></td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                {% if emp.photo %}
+                                    <img src="{{ emp.photo.url }}"
+                                         alt="{{ emp.employee_name }}"
+                                         class="rounded-circle"
+                                         style="width: 36px; height: 36px; object-fit: cover;">
+                                {% else %}
+                                    <div class="rounded-circle bg-primary-subtle text-primary fw-bold d-flex align-items-center justify-content-center"
+                                         style="width: 36px; height: 36px; font-size: 14px;">
+                                        {{ emp.employee_name|slice:":1"|upper }}
+                                    </div>
+                                {% endif %}
+                                <span>
+                                    <strong>{{ emp.employee_name }}</strong>
+                                    {% if emp.id == hod.employee.id %}
+                                        <span class="badge bg-warning-subtle text-dark border border-warning ms-1">HOD</span>
+                                    {% endif %}
+                                </span>
+                            </div>
+                        </td>
+                        <td>{{ emp.designation.designation_name|default:"--" }}</td>
+                        <td>{{ emp.mobile }}</td>
+                        <td><small class="text-muted">{{ emp.email }}</small></td>
+                        <td>{{ emp.joining_date|date:"d M Y" }}</td>
+                        <td>
+                            {% if emp.status == 'Active' %}
+                                <span class="badge bg-success-subtle text-success">Active</span>
+                            {% else %}
+                                <span class="badge bg-danger-subtle text-danger">Inactive</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-4">
+                            No employees found in your department.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    <tr id="noMatchRow" class="d-none">
+                        <td colspan="7" class="text-center text-muted py-4">
+                            No matching employees found.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const searchInput = document.getElementById('empSearchInput');
+    const statusFilter = document.getElementById('empStatusFilter');
+    const rows = document.querySelectorAll('#hodEmpListTable tbody tr.emp-row');
+    const noMatchRow = document.getElementById('noMatchRow');
+
+    function filterRows() {
+        const q = searchInput.value.trim().toLowerCase();
+        const status = statusFilter.value.trim().toLowerCase();
+        let visibleCount = 0;
+
+        rows.forEach(function (row) {
+            const text = row.getAttribute('data-search') || '';
+            const rowStatus = row.getAttribute('data-status') || '';
+            const show = (!q || text.includes(q)) && (!status || rowStatus === status);
+
+            row.classList.toggle('d-none', !show);
+            if (show) visibleCount++;
+        });
+
+        if (rows.length > 0 && noMatchRow) {
+            noMatchRow.classList.toggle('d-none', visibleCount !== 0);
+        }
+    }
+
+    searchInput?.addEventListener('input', filterRows);
+    statusFilter?.addEventListener('change', filterRows);
+});
+</script>
+{% endblock %}

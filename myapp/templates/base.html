@@ -53,14 +53,27 @@
 
             <div class="sidebar-label">MAIN MENU</div>
 
-            <!-- Dashboard -->
+            <!-- Dashboard & HOD Menu -->
             {% if request.session.superadmin_logged_in %}
                 <a href="{% url 'dashboard_page' %}"
                    class="nav-link {% if request.resolver_match.url_name == 'dashboard_page' %}active{% endif %}">
                     <i class="fa-solid fa-gauge-high"></i>
                     <span>Dashboard</span>
                 </a>
-            
+
+            {% elif request.user.department_head_profile %}
+                <a href="{% url 'hod_dashboard' %}"
+                   class="nav-link {% if request.resolver_match.url_name == 'hod_dashboard' %}active{% endif %}">
+                    <i class="fa-solid fa-gauge-high"></i>
+                    <span>HOD Dashboard</span>
+                </a>
+
+                <a href="{% url 'hod_employee_list' %}"
+                   class="nav-link {% if request.resolver_match.url_name == 'hod_employee_list' %}active{% endif %}">
+                    <i class="fa-solid fa-users"></i>
+                    <span>My Employees</span>
+                </a>
+
             {% elif 'dashboard' in gatekeeper_sidebar_permissions %}
                 <a href="{% url 'gatekeeper_dashboard' %}"
                    class="nav-link {% if request.resolver_match.url_name == 'gatekeeper_dashboard' %}active{% endif %}">
@@ -71,7 +84,7 @@
 
 
             <!-- MASTER -->
-            {% if request.session.superadmin_logged_in or 'departments' in gatekeeper_sidebar_permissions or 'designations' in gatekeeper_sidebar_permissions or 'employees' in gatekeeper_sidebar_permissions or 'department_heads' in gatekeeper_sidebar_permissions or 'visitor_types' in gatekeeper_sidebar_permissions %}
+            {% if request.session.superadmin_logged_in or 'departments' in gatekeeper_sidebar_permissions or 'designations' in gatekeeper_sidebar_permissions or 'employees' in gatekeeper_sidebar_permissions or 'visitor_types' in gatekeeper_sidebar_permissions %}
 
             <div class="sidebar-dropdown">
 
@@ -106,8 +119,6 @@
                         <span>Employees</span>
                     </a>
                     {% endif %}
-
-                   
 
                     {% if request.session.superadmin_logged_in or 'visitor_types' in gatekeeper_sidebar_permissions %}
                     <a href="{% url 'visitor_types_page' %}" class="submenu-link">

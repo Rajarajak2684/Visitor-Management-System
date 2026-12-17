@@ -3277,6 +3277,34 @@ def create_pass_view(request):
 
     return render(request, 'create_pass.html', context)
 
+@login_required(login_url='login_page')
+def hod_employee_list(request):
+
+    try:
+        hod = request.user.department_head_profile
+    except DepartmentHead.DoesNotExist:
+        return redirect('login_page')
+
+    if hod.status != 'Active':
+        logout(request)
+        messages.error(request, 'Your HOD account is inactive.')
+        return redirect('login_page')
+
+    # Sirf usi HOD ke department ke employees
+    employees = Employee.objects.filter(
+        department=hod.department
+    ).select_related('designation').order_by('employee_name')
+
+    context = {
+        'hod': hod,
+        'employees': employees,
+        'total_employees': employees.count(),
+        'active_employees': employees.filter(status='Active').count(),
+        'inactive_employees': employees.filter(status='Inactive').count(),
+    }
+
+    return render(request, 'hod_employee_list.html', context)
+
 import os
 from reportlab.platypus import Image as RLImage
 
