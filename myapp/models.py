@@ -392,6 +392,9 @@ class SupportTicket(models.Model):
         return self.subject
     
 
+from django.utils import timezone
+
+
 class VisitorPass(models.Model):
 
     PASS_TYPE_CHOICES = [
@@ -403,8 +406,8 @@ class VisitorPass(models.Model):
     ]
 
     pass_number = models.CharField(max_length=30, unique=True, blank=True)
-    full_name = models.CharField(max_length=100)
-    mobile = models.CharField(max_length=15)
+    full_name = models.CharField(max_length=100,blank=True, null=True)
+    mobile = models.CharField(max_length=15, blank=True, null=True)
     email = models.EmailField(blank=True, null=True)
     pass_type = models.CharField(
         max_length=30,
@@ -429,25 +432,26 @@ class VisitorPass(models.Model):
         null=True,
         blank=True
     )
-    valid_from = models.DateField()
-    valid_until = models.DateField()
+    valid_from = models.DateField(blank=True, null=True)
+    valid_until = models.DateField(blank=True, null=True)
     purpose = models.CharField(max_length=255, blank=True, null=True)
     photo = models.ImageField(upload_to='passes/', blank=True, null=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-
+    created_at = models.DateTimeField(default=timezone.now)
+    
     def save(self, *args, **kwargs):
         if not self.pass_number:
+            # Current year ke last 2 digits (e.g., 2026 -> 26)
+            year_suffix = timezone.localdate().strftime('%y')
             last_pass = VisitorPass.objects.order_by('-id').first()
             next_num = (last_pass.id + 1) if last_pass else 1
-            self.pass_number = f"PASS-{next_num:04d}"
+            self.pass_number = f"CT-{next_num:04d}-{year_suffix}"
         super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.pass_number} - {self.full_name}"
 
     class Meta:
-        ordering = ['-created_at']
-        
+        ordering = ['-created_at']       
         
 class DepartmentHead(models.Model):
 
